@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(NetVersions)</TargetFrameworks>
+    <!-- net462, when enabled, for ASP.NET (System.Web) WebForms and MVC 5 apps -->
+    <TargetFrameworks>$(NetVersionsWithFramework)</TargetFrameworks>
 
     <PackageId>GroupDocs.Viewer.UI.SelfHost.Api</PackageId>
     <Version>$(GroupDocsViewerUIVersion)</Version>
@@ -24,8 +25,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="GroupDocs.Viewer" Version="$(GroupDocsViewer)" />
+  </ItemGroup>
+
+  <!-- Each target compiles the code for its web framework: AspNetCore\ on .NET, SystemWeb\ on .NET Framework -->
+  <ItemGroup Condition="'$(TargetFramework)' != '$(NetFrameworkVersion)'">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Remove="SystemWeb\**" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'">
+    <Compile Remove="AspNetCore\**" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="$(MicrosoftExtensionsCachingMemory)" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="$(MicrosoftExtensionsConfigurationBinder)" />
   </ItemGroup>
 
   <ItemGroup>

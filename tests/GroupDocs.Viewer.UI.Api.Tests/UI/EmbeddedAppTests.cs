@@ -44,6 +44,7 @@ namespace GroupDocs.Viewer.UI.Api.Tests.UI
         {
             var versions = ReadAppScripts()
                 .SelectMany(script => Regex.Matches(script, "\"ng-version\",\"(\\d+\\.\\d+\\.\\d+)\"")
+                    .Cast<Match>()
                     .Select(match => match.Groups[1].Value))
                 .Distinct()
                 .ToList();
@@ -60,7 +61,7 @@ namespace GroupDocs.Viewer.UI.Api.Tests.UI
         [InlineData("assets/ui/logo-text.svg")]
         public void EmbeddedApp_ShouldLoadLogoFileThatUICanReplace(string logoFile)
         {
-            Assert.Contains(ReadAppScripts(), script => script.Contains(logoFile, StringComparison.Ordinal));
+            Assert.Contains(ReadAppScripts(), script => script.IndexOf(logoFile, StringComparison.Ordinal) >= 0);
         }
 
         private static string[] ReadAppScripts() =>

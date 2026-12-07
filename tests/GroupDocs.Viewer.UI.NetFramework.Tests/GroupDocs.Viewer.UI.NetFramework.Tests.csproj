@@ -24,26 +24,42 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Moq" Version="4.21.0" />
+    <!-- ConfigurationBuilder for the binding tests, from the 6.0.x line the libraries use on .NET Framework -->
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="6.0.2" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- For the implicit System.Net.Http using -->
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Core\GroupDocs.Viewer.UI.Core.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api\GroupDocs.Viewer.UI.Api.csproj" />
     <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Cache\GroupDocs.Viewer.UI.Api.Local.Cache.csproj" />
     <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Storage\GroupDocs.Viewer.UI.Api.Local.Storage.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI\GroupDocs.Viewer.UI.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.SelfHost.Api\GroupDocs.Viewer.UI.SelfHost.Api.csproj" />
   </ItemGroup>
 
   <!-- Tests of the shared code, linked from the .NET test project -->
   <ItemGroup>
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Caching\LocalFileCacheTests.cs" Link="Linked\Caching\LocalFileCacheTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Caching\NoopFileCacheTests.cs" Link="Linked\Caching\NoopFileCacheTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Configuration\ConfigurationBindingTests.cs" Link="Linked\Configuration\ConfigurationBindingTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Entities\*.cs" LinkBase="Linked\Entities" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\ErrorHandling\ExceptionMessageProviderTests.cs" Link="Linked\ErrorHandling\ExceptionMessageProviderTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenCase.cs" Link="Linked\Golden\GoldenCase.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenCases.cs" Link="Linked\Golden\GoldenCases.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenFakes.cs" Link="Linked\Golden\GoldenFakes.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\SelfHostApi\ViewOptionsExtensionsTests.cs" Link="Linked\SelfHostApi\ViewOptionsExtensionsTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Services\ViewerApiServiceTests.cs" Link="Linked\Services\ViewerApiServiceTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\LocalFileStorageTests.cs" Link="Linked\Storage\LocalFileStorageTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\StoragePathTests.cs" Link="Linked\Storage\StoragePathTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\UI\EmbeddedAppTests.cs" Link="Linked\UI\EmbeddedAppTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\UI\UIResourceCatalogTests.cs" Link="Linked\UI\UIResourceCatalogTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Utils\UrlFileDownloaderTests.cs" Link="Linked\Utils\UrlFileDownloaderTests.cs" />
   </ItemGroup>
 
   <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">

@@ -1,6 +1,11 @@
 using System;
 using System.IO;
+#if NETFRAMEWORK
+using System.Web;
+using Moq;
+#else
 using Microsoft.AspNetCore.Http;
+#endif
 using Xunit;
 
 namespace GroupDocs.Viewer.UI.Api.Tests.ErrorHandling
@@ -9,7 +14,11 @@ namespace GroupDocs.Viewer.UI.Api.Tests.ErrorHandling
     {
         private readonly string _tempPath;
         private readonly ExceptionMessageProvider _provider = new ExceptionMessageProvider();
+#if NETFRAMEWORK
+        private readonly ErrorContext _context = new ErrorContext("view-data", Mock.Of<HttpContextBase>());
+#else
         private readonly ErrorContext _context = new ErrorContext("view-data", new DefaultHttpContext());
+#endif
 
         public ExceptionMessageProviderTests()
         {

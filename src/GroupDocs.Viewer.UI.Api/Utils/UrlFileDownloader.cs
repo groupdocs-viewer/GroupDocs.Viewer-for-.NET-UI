@@ -2,7 +2,6 @@
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,39 +12,16 @@ namespace GroupDocs.Viewer.UI.Api.Utils
     /// Downloads files for "upload by URL". Only public internet addresses can be reached,
     /// so a client can't use the server to access internal services (server-side request forgery).
     /// </summary>
-    internal static class UrlFileDownloader
+    /// <remarks>
+    /// <c>DownloadAsync</c> is in the part for the web framework. On .NET Framework it doesn't download:
+    /// HttpClient there can't check the address that a connection goes to.
+    /// </remarks>
+    internal static partial class UrlFileDownloader
     {
         /// <summary>
-        /// Downloads files with <see cref="DownloadAsync"/>.
+        /// Downloads files with <c>DownloadAsync</c>.
         /// </summary>
         public static readonly IUrlFileDownloader Default = new PublicAddressFileDownloader();
-
-        private static readonly HttpClient HttpClient = CreateHttpClient();
-
-        /// <summary>
-        /// Downloads a file from an absolute HTTP or HTTPS URL.
-        /// </summary>
-        /// <param name="url">The URL to download the file from.</param>
-        /// <param name="maxFileSize">The maximum file size in bytes, <c>null</c> for no limit.</param>
-        /// <param name="cancellationToken">A token to cancel the download.</param>
-        public static async Task<(string FileName, byte[] Bytes)> DownloadAsync(
-            string url, long? maxFileSize, CancellationToken cancellationToken)
-        {
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-                throw new ArgumentException("Only absolute HTTP and HTTPS URLs can be uploaded.");
-
-            using var response = await HttpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-
-            if (response.Content.Headers.ContentLength > maxFileSize)
-                throw CreateFileTooLargeException();
-
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var bytes = await ReadAllBytesAsync(stream, maxFileSize, cancellationToken);
-
-            return (Path.GetFileName(uri.LocalPath), bytes);
-        }
 
         internal static async Task<byte[]> ReadAllBytesAsync(Stream stream, long? maxFileSize, CancellationToken cancellationToken)
         {
@@ -53,7 +29,7 @@ namespace GroupDocs.Viewer.UI.Api.Utils
             var buffer = new byte[81920];
 
             int bytesRead;
-            while ((bytesRead = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+            while ((bytesRead = await stream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
             {
                 // NOTE: Content-Length is optional, so the limit is enforced while reading
                 if (memoryStream.Length + bytesRead > maxFileSize)
@@ -110,51 +86,6 @@ namespace GroupDocs.Viewer.UI.Api.Utils
               || (bytes[0] == 198 && bytes[1] == 51 && bytes[2] == 100) // 198.51.100.0/24 documentation
               || (bytes[0] == 203 && bytes[1] == 0 && bytes[2] == 113)  // 203.0.113.0/24 documentation
               || bytes[0] >= 224);                                      // 224.0.0.0/4 multicast, 240.0.0.0/4 reserved
-
-        private static HttpClient CreateHttpClient()
-        {
-            var handler = new SocketsHttpHandler
-            {
-                // NOTE: through a proxy the connection goes to the proxy, so the target address couldn't be checked
-                UseProxy = false,
-                MaxAutomaticRedirections = 5,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(1),
-                // NOTE: every connection, including the ones made for redirects, goes through this check
-                ConnectCallback = ConnectToPublicAddressAsync
-            };
-
-            var httpClient = new HttpClient(handler);
-            httpClient.DefaultRequestHeaders.Add("User-Agent", "Other");
-
-            return httpClient;
-        }
-
-        // Resolves the host and connects to the addresses that passed the check,
-        // so DNS can't return a different, internal, address for the actual connection
-        private static async ValueTask<Stream> ConnectToPublicAddressAsync(
-            SocketsHttpConnectionContext context, CancellationToken cancellationToken)
-        {
-            var host = context.DnsEndPoint.Host;
-            var addresses = IPAddress.TryParse(host, out var address)
-                ? new[] { address }
-                : await Dns.GetHostAddressesAsync(host, cancellationToken);
-            var publicAddresses = addresses.Where(IsPublicAddress).ToArray();
-
-            if (publicAddresses.Length == 0)
-                throw new HttpRequestException("Uploading files from internal network addresses is not allowed.");
-
-            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            try
-            {
-                await socket.ConnectAsync(publicAddresses, context.DnsEndPoint.Port, cancellationToken);
-                return new NetworkStream(socket, ownsSocket: true);
-            }
-            catch
-            {
-                socket.Dispose();
-                throw;
-            }
-        }
 
         private static InvalidOperationException CreateFileTooLargeException() =>
             new InvalidOperationException("The file is larger than the maximum upload size.");

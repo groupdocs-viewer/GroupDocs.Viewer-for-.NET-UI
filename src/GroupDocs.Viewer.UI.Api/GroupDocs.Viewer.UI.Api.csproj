@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(NetVersions)</TargetFrameworks>
+    <!-- net462, when enabled, for ASP.NET (System.Web) WebForms and MVC 5 apps -->
+    <TargetFrameworks>$(NetVersionsWithFramework)</TargetFrameworks>
 
     <PackageId>GroupDocs.Viewer.UI.Api</PackageId>
     <Version>$(GroupDocsViewerUIVersion)</Version>
@@ -17,8 +18,18 @@
 	<None Include="README.md" pack="true" PackagePath="." />
   </ItemGroup>
 
-  <ItemGroup>
+  <!-- Each target compiles the code for its web framework: AspNetCore\ on .NET, SystemWeb\ on .NET Framework -->
+  <ItemGroup Condition="'$(TargetFramework)' != '$(NetFrameworkVersion)'">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Remove="SystemWeb\**" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'">
+    <Compile Remove="AspNetCore\**" />
+    <Reference Include="System.Web" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsLoggingAbstractions)" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="$(MicrosoftExtensionsOptions)" />
+    <PackageReference Include="System.Text.Json" Version="$(SystemTextJson)" />
   </ItemGroup>
 
   <ItemGroup>

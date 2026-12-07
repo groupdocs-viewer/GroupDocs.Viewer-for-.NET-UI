@@ -58,6 +58,19 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Utils
             Assert.True(UrlFileDownloader.IsPublicAddress(IPAddress.Parse(address)));
         }
 
+#if NETFRAMEWORK
+        // NOTE: HttpClient on .NET Framework can't check the address that a connection goes to
+        [Theory]
+        [InlineData("https://example.com/file.docx")]
+        [InlineData("http://127.0.0.1/file.docx")]
+        public async Task DownloadAsync_OnNetFramework_ShouldThrowNotSupported(string url)
+        {
+            var exception = await Assert.ThrowsAsync<NotSupportedException>(
+                () => UrlFileDownloader.DownloadAsync(url, null, CancellationToken.None));
+
+            Assert.Equal("Uploading files by URL is not supported on .NET Framework.", exception.Message);
+        }
+#else
         [Theory]
         [InlineData("http://127.0.0.1/file.docx")]
         [InlineData("http://localhost:5000/file.docx")]
@@ -85,6 +98,7 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Utils
             await Assert.ThrowsAsync<ArgumentException>(
                 () => UrlFileDownloader.DownloadAsync(url, null, CancellationToken.None));
         }
+#endif
 
         [Fact]
         public async Task ReadAllBytesAsync_WhenStreamIsLargerThanLimit_ShouldThrow()

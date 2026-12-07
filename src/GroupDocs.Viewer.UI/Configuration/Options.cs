@@ -79,7 +79,8 @@ namespace GroupDocs.Viewer.UI.Configuration
         /// Multiple stylesheets can be added by calling this method multiple times.
         /// </summary>
         /// <param name="path">Custom stylesheet relative or absolute file path.
-        /// Relative paths are resolved from the current working directory.</param>
+        /// Relative paths are resolved from the current working directory, or from the application's folder
+        /// in ASP.NET apps on .NET Framework.</param>
         /// <returns>This <see cref="Options"/> instance for fluent chaining.</returns>
         /// <exception cref="Exception">Thrown when the file does not exist at the resolved path.</exception>
         /// <example>
@@ -89,10 +90,7 @@ namespace GroupDocs.Viewer.UI.Configuration
         /// </example>
         public Options AddCustomStylesheet(string path)
         {
-            string stylesheetPath = path;
-
-            if (!Path.IsPathFullyQualified(stylesheetPath))
-                stylesheetPath = Path.Combine(Environment.CurrentDirectory, path);
+            string stylesheetPath = ResolvePath(path);
 
             if (!File.Exists(stylesheetPath))
                 throw new Exception($"Could not find style sheet at path {stylesheetPath}");
@@ -109,7 +107,8 @@ namespace GroupDocs.Viewer.UI.Configuration
         /// Multiple scripts can be added by calling this method multiple times.
         /// </summary>
         /// <param name="path">Custom script relative or absolute file path.
-        /// Relative paths are resolved from the current working directory.</param>
+        /// Relative paths are resolved from the current working directory, or from the application's folder
+        /// in ASP.NET apps on .NET Framework.</param>
         /// <returns>This <see cref="Options"/> instance for fluent chaining.</returns>
         /// <exception cref="Exception">Thrown when the file does not exist at the resolved path.</exception>
         /// <example>
@@ -129,7 +128,8 @@ namespace GroupDocs.Viewer.UI.Configuration
         /// in the viewer header. The image is displayed at 26x23 pixels. SVG format is recommended.
         /// </summary>
         /// <param name="path">Custom logo image relative or absolute file path.
-        /// Relative paths are resolved from the current working directory.</param>
+        /// Relative paths are resolved from the current working directory, or from the application's folder
+        /// in ASP.NET apps on .NET Framework.</param>
         /// <returns>This <see cref="Options"/> instance for fluent chaining.</returns>
         /// <exception cref="Exception">Thrown when the file does not exist at the resolved path.</exception>
         /// <example>
@@ -150,7 +150,8 @@ namespace GroupDocs.Viewer.UI.Configuration
         /// in the text color of the current theme, so it shows in both the light and dark themes.
         /// </summary>
         /// <param name="path">Custom logo text image relative or absolute file path.
-        /// Relative paths are resolved from the current working directory.</param>
+        /// Relative paths are resolved from the current working directory, or from the application's folder
+        /// in ASP.NET apps on .NET Framework.</param>
         /// <returns>This <see cref="Options"/> instance for fluent chaining.</returns>
         /// <exception cref="Exception">Thrown when the file does not exist at the resolved path.</exception>
         /// <example>
@@ -204,15 +205,43 @@ namespace GroupDocs.Viewer.UI.Configuration
 
         private static string ResolveAndValidatePath(string path)
         {
-            string resolvedPath = path;
-
-            if (!Path.IsPathFullyQualified(resolvedPath))
-                resolvedPath = Path.Combine(Environment.CurrentDirectory, path);
+            string resolvedPath = ResolvePath(path);
 
             if (!File.Exists(resolvedPath))
                 throw new Exception($"Could not find file at path {resolvedPath}");
 
             return resolvedPath;
         }
+
+        private static string ResolvePath(string path) =>
+            IsPathFullyQualified(path) ? path : Path.Combine(RelativePathBase, path);
+
+#if NETFRAMEWORK
+        // NOTE: the current directory of an ASP.NET app is the server's, e.g. %windir%\system32\inetsrv under IIS
+        private static string RelativePathBase => AppDomain.CurrentDomain.BaseDirectory;
+
+        // Path.IsPathFullyQualified, which .NET Framework doesn't have: true for "C:\dir" and "\\server\share",
+        // false for paths relative to the current drive or folder, such as "C:dir" and "\dir"
+        private static bool IsPathFullyQualified(string path)
+        {
+            if (path == null)
+                throw new ArgumentNullException(nameof(path));
+
+            if (path.Length < 2)
+                return false;
+
+            if (IsDirectorySeparator(path[0]))
+                return path[1] == '?' || IsDirectorySeparator(path[1]);
+
+            return path.Length >= 3 && path[1] == ':' && IsDirectorySeparator(path[2])
+                   && ((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z'));
+        }
+
+        private static bool IsDirectorySeparator(char c) => c == '\\' || c == '/';
+#else
+        private static string RelativePathBase => Environment.CurrentDirectory;
+
+        private static bool IsPathFullyQualified(string path) => Path.IsPathFullyQualified(path);
+#endif
     }
 }
