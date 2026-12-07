@@ -1,7 +1,5 @@
 ﻿using GroupDocs.Viewer.UI.Core.Configuration;
-using GroupDocs.Viewer.UI.Core;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using System;
 
 namespace Microsoft.Extensions.DependencyInjection
@@ -19,8 +17,6 @@ namespace Microsoft.Extensions.DependencyInjection
                     serviceProvider.GetService<IConfiguration>()?.BindUISettings(config);
                     setupConfig?.Invoke(config);
                 });
-
-            services.TryAddSingleton<ServerAddressesService>();
 
             return new GroupDocsViewerUIBuilder(services);
         }
