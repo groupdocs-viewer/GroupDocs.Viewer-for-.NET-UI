@@ -58,6 +58,41 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Caching
             Assert.Null(result);
         }
 
+        // A partly written entry, e.g. after the process stopped while writing it, is a cache miss
+        [Fact]
+        public void TryGetValue_WithTruncatedJsonEntry_ShouldReturnDefault()
+        {
+            _cache.Set("info.json", "doc.pdf", new CachedInfo { FileName = "doc.pdf", PageCount = 3 });
+            TruncateCacheFile(Path.Combine("doc_pdf", "info.json"));
+
+            var result = _cache.TryGetValue<CachedInfo>("info.json", "doc.pdf");
+
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public async Task TryGetValueAsync_WithTruncatedJsonEntry_ShouldReturnDefault()
+        {
+            await _cache.SetAsync("info.json", "doc.pdf", new CachedInfo { FileName = "doc.pdf", PageCount = 3 });
+            TruncateCacheFile(Path.Combine("doc_pdf", "info.json"));
+
+            var result = await _cache.TryGetValueAsync<CachedInfo>("info.json", "doc.pdf");
+
+            Assert.Null(result);
+        }
+
+        [Fact]
+        public async Task SetAsync_And_TryGetValueAsync_ShouldRoundtripJsonEntry()
+        {
+            await _cache.SetAsync("info.json", "doc.pdf", new CachedInfo { FileName = "doc.pdf", PageCount = 3 });
+
+            var result = await _cache.TryGetValueAsync<CachedInfo>("info.json", "doc.pdf");
+
+            Assert.NotNull(result);
+            Assert.Equal("doc.pdf", result!.FileName);
+            Assert.Equal(3, result.PageCount);
+        }
+
         [Fact]
         public async Task RemoveAsync_ShouldEvictAllEntriesForFile()
         {
@@ -204,6 +239,19 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Caching
             await _cache.RemoveAsync(_outsidePath);
 
             Assert.True(File.Exists(outsideFilePath));
+        }
+
+        private void TruncateCacheFile(string relativePath)
+        {
+            var path = Path.Combine(_cachePath, relativePath);
+            var json = File.ReadAllText(path);
+            File.WriteAllText(path, json.Substring(0, json.Length / 2));
+        }
+
+        public class CachedInfo
+        {
+            public string? FileName { get; set; }
+            public int PageCount { get; set; }
         }
     }
 }

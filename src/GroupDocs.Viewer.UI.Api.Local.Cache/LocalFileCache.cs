@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Runtime.Serialization;
 using System.Threading;
 using GroupDocs.Viewer.UI.Core;
 using System.Text.Json;
@@ -169,7 +168,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
                 var bytes = GetBytes(cachePath);
                 data = JsonSerializer.Deserialize<TEntry>(bytes);
             }
-            catch (SerializationException)
+            catch (JsonException)
             {
                 data = default(TEntry);
             }
@@ -185,7 +184,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
                 await using var stream = await GetStreamAsync(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read);
                 data = await JsonSerializer.DeserializeAsync<TEntry>(stream);
             }
-            catch (SerializationException)
+            catch (JsonException)
             {
                 data = default(TEntry);
             }
