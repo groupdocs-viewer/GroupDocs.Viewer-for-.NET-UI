@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The viewer in an ASP.NET (System.Web) app on .NET Framework 4.8, which WebForms and MVC apps share.
+    `dotnet run` builds the app and starts it in IIS Express at http://localhost:5000.
+
+    The referenced projects get their net462 target only with EnableNetFramework=true:
+
+      dotnet run -property:EnableNetFramework=true
+
+    The project isn't in GroupDocs.Viewer.UI.sln, which is also built without that property.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <!-- ASP.NET loads the app's assemblies from bin\, the dependencies included -->
+    <OutputPath>bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!-- dotnet run starts IIS Express with the project folder as the site -->
+  <PropertyGroup>
+    <RunCommand>$(ProgramW6432)\IIS Express\iisexpress.exe</RunCommand>
+    <RunArguments>/path:"$(MSBuildProjectDirectory)" /port:5000</RunArguments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI\GroupDocs.Viewer.UI.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Cache\GroupDocs.Viewer.UI.Api.Local.Cache.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Storage\GroupDocs.Viewer.UI.Api.Local.Storage.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.SelfHost.Api\GroupDocs.Viewer.UI.SelfHost.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="App_Data\**" />
+    <None Remove="App_Data\**" />
+  </ItemGroup>
+
+  <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">
+    <Error Text="Build this project with EnableNetFramework=true, for example: dotnet run -property:EnableNetFramework=true. Without it the projects it references have no net462 target." />
+  </Target>
+
+</Project>

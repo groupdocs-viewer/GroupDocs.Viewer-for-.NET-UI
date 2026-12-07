@@ -1,6 +1,5 @@
 using System.Threading;
 using System.Threading.Tasks;
-using GroupDocs.Viewer.UI.Core;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -27,19 +26,7 @@ namespace GroupDocs.Viewer.UI.SelfHost.Api.Validation
 
         public Task StartAsync(CancellationToken cancellationToken)
         {
-            var expectedRenderingMode = _apiConfig.Value.ViewerType.ToRenderingMode();
-            var actualRenderingMode = _uiConfig.Value.RenderingMode;
-
-            if (expectedRenderingMode != actualRenderingMode)
-            {
-                _logger.LogWarning(
-                    "ViewerType is set to {ViewerType} (expects RenderingMode.{ExpectedMode}) but UI RenderingMode is set to {ActualMode}. " +
-                    "Set RenderingMode to {CorrectMode} in AddGroupDocsViewerUI() or use viewerType.ToRenderingMode().",
-                    _apiConfig.Value.ViewerType,
-                    expectedRenderingMode,
-                    actualRenderingMode,
-                    expectedRenderingMode);
-            }
+            RenderingModeCheck.Run(_apiConfig.Value, _uiConfig.Value, _logger);
 
             return Task.CompletedTask;
         }

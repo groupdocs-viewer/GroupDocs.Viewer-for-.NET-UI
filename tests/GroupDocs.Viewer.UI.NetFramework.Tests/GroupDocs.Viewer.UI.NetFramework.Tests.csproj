@@ -50,6 +50,7 @@
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Configuration\ConfigurationBindingTests.cs" Link="Linked\Configuration\ConfigurationBindingTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Entities\*.cs" LinkBase="Linked\Entities" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\ErrorHandling\ExceptionMessageProviderTests.cs" Link="Linked\ErrorHandling\ExceptionMessageProviderTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\ContentDispositionTests.cs" Link="Linked\Golden\ContentDispositionTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenCase.cs" Link="Linked\Golden\GoldenCase.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenCases.cs" Link="Linked\Golden\GoldenCases.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenFakes.cs" Link="Linked\Golden\GoldenFakes.cs" />
@@ -60,6 +61,12 @@
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\UI\EmbeddedAppTests.cs" Link="Linked\UI\EmbeddedAppTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\UI\UIResourceCatalogTests.cs" Link="Linked\UI\UIResourceCatalogTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Utils\UrlFileDownloaderTests.cs" Link="Linked\Utils\UrlFileDownloaderTests.cs" />
+  </ItemGroup>
+
+  <!-- Documents the engine renders in the tests of the API with GroupDocs.Viewer -->
+  <ItemGroup>
+    <None Include="..\..\samples\GroupDocs.Viewer.UI.Sample\Files\password-is-12345.docx" Link="TestFiles\password-is-12345.docx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\samples\GroupDocs.Viewer.UI.Sample\Files\cost-analysis.xlsx" Link="TestFiles\cost-analysis.xlsx" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">

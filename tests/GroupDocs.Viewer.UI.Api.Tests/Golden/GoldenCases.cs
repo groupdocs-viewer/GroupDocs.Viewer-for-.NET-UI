@@ -1,3 +1,4 @@
+using System.Text;
 using GroupDocs.Viewer.UI.Core.Configuration;
 
 namespace GroupDocs.Viewer.UI.Api.Tests.Golden
@@ -12,6 +13,8 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Golden
         private const string Text = "text/plain; charset=utf-8";
         private const string CacheFor1Hour = "public, max-age=3600";
 
+        private const string ListDirResponse = """[{"path":"Ünïcödé 文件","name":"Ünïcödé 文件","isDir":true,"size":0},{"path":"a+b & c <d>.docx","name":"a+b & c <d>.docx","isDir":false,"size":3}]""";
+
         public static readonly IReadOnlyList<GoldenCase> All = new[]
         {
             // JSON: names that need escaping in HTML are written as they are, like ASP.NET Core does
@@ -20,7 +23,21 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Golden
                 Name = "list-dir",
                 Method = "POST", Path = "list-dir", Body = """{"path":""}""",
                 ContentType = Json,
-                ResponseBody = """[{"path":"Ünïcödé 文件","name":"Ünïcödé 文件","isDir":true,"size":0},{"path":"a+b & c <d>.docx","name":"a+b & c <d>.docx","isDir":false,"size":3}]""",
+                ResponseBody = ListDirResponse,
+            },
+            // JSON bodies are read in UTF-8 and UTF-16, and other charsets are answered 415
+            new GoldenCase
+            {
+                Name = "list-dir-in-utf-16",
+                Method = "POST", Path = "list-dir", Body = """{"path":""}""", BodyEncoding = Encoding.Unicode,
+                ContentType = Json,
+                ResponseBody = ListDirResponse,
+            },
+            new GoldenCase
+            {
+                Name = "list-dir-in-other-charset",
+                Method = "POST", Path = "list-dir", Body = """{"path":""}""", BodyEncoding = Encoding.GetEncoding("iso-8859-1"),
+                Status = 415, ContentType = null, ResponseBody = "", CacheControl = null, Pragma = null,
             },
             new GoldenCase
             {
@@ -215,6 +232,12 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Golden
                 Method = "POST", Path = "upload-file",
                 FormFields = new Dictionary<string, string> { ["rewrite"] = "true" },
                 Status = 500, ContentType = Text, ResponseBody = "Sequence contains no elements",
+            },
+            new GoldenCase
+            {
+                Name = "upload-file-not-a-form",
+                Method = "POST", Path = "upload-file", Body = "{}",
+                Status = 500, ContentType = Text, ResponseBody = "Incorrect Content-Type: application/json; charset=utf-8",
             },
             new GoldenCase
             {

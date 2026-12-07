@@ -32,6 +32,11 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Golden
         public string BodyContentType { get; set; } = "application/json";
 
         /// <summary>
+        /// The encoding of <see cref="Body"/>, which the request names in the charset of its Content-Type.
+        /// </summary>
+        public Encoding BodyEncoding { get; set; } = Encoding.UTF8;
+
+        /// <summary>
         /// The fields of a multipart/form-data request.
         /// </summary>
         public Dictionary<string, string>? FormFields { get; set; }

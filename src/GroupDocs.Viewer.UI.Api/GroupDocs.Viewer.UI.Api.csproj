@@ -26,6 +26,8 @@
 
   <ItemGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'">
     <Compile Remove="AspNetCore\**" />
+    <!-- System.Configuration for the httpRuntime section, which sets the largest upload -->
+    <Reference Include="System.Configuration" />
     <Reference Include="System.Web" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsLoggingAbstractions)" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="$(MicrosoftExtensionsOptions)" />

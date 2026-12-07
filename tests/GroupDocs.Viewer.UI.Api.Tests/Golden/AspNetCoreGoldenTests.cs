@@ -91,7 +91,7 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Golden
             }
             else if (goldenCase.Body != null)
             {
-                request.Content = new StringContent(goldenCase.Body, Encoding.UTF8, goldenCase.BodyContentType);
+                request.Content = new StringContent(goldenCase.Body, goldenCase.BodyEncoding, goldenCase.BodyContentType);
             }
 
             return request;
