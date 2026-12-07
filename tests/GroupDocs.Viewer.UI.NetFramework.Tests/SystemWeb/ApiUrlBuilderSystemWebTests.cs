@@ -26,7 +26,9 @@ namespace GroupDocs.Viewer.UI.Api.Tests.SystemWeb
             var builder = CreateBuilder(new ApiOptions { ApiPath = "/viewer-api", UseAbsoluteUrls = true });
 
             // NOTE: the request is still there after an await that leaves the ASP.NET synchronization context
+#pragma warning disable xUnit1030 // leaving the context is what this test checks
             await Task.Delay(1).ConfigureAwait(false);
+#pragma warning restore xUnit1030
 
             Assert.Equal(expectedUrl, builder.BuildPageUrl("a b.docx", 2, ".html"));
         }

@@ -2,13 +2,10 @@
 
   <!--
     The viewer in an ASP.NET (System.Web) app on .NET Framework 4.8, which WebForms and MVC apps share.
-    `dotnet run` builds the app and starts it in IIS Express at http://localhost:5000.
+    On Windows, `dotnet run` builds the app and starts it in IIS Express at http://localhost:5000.
 
-    The referenced projects get their net462 target only with EnableNetFramework=true:
-
-      dotnet run -property:EnableNetFramework=true
-
-    The project isn't in GroupDocs.Viewer.UI.sln, which is also built without that property.
+    The referenced projects have their net462 target when EnableNetFramework is true, the default on
+    Windows. The project isn't in GroupDocs.Viewer.UI.sln, which is also built on Linux.
   -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -43,7 +40,7 @@
   </ItemGroup>
 
   <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">
-    <Error Text="Build this project with EnableNetFramework=true, for example: dotnet run -property:EnableNetFramework=true. Without it the projects it references have no net462 target." />
+    <Error Text="This app runs on .NET Framework and builds on Windows, where EnableNetFramework is true by default. Without it the projects it references have no net462 target." />
   </Target>
 
 </Project>

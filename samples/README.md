@@ -54,7 +54,7 @@ Demonstrates how to require signed-in users in an ASP.NET Core MVC app. Uses coo
 
 ### GroupDocs.Viewer.UI.Sample.SystemWeb
 
-Shows the viewer in an ASP.NET app on .NET Framework 4.8, the base of WebForms and MVC apps. `Application_Start` in `Global.asax.cs` registers the viewer's services and maps the UI and the API with `RouteTable.Routes.MapGroupDocsViewerUI()` and `MapGroupDocsViewerApi()`. `Web.config` holds the handler that passes the URLs of the UI's files to ASP.NET, and the binding redirects. The documents and the cache are in `App_Data`, which IIS doesn't serve. Run it with `dotnet run -property:EnableNetFramework=true`, which starts IIS Express.
+Shows the viewer in an ASP.NET app on .NET Framework 4.8, the base of WebForms and MVC apps. `Application_Start` in `Global.asax.cs` registers the viewer's services and maps the UI and the API with `RouteTable.Routes.MapGroupDocsViewerUI()` and `MapGroupDocsViewerApi()`. `Web.config` holds the handler that passes the URLs of the UI's files to ASP.NET, and the binding redirects. The documents and the cache are in `App_Data`, which IIS doesn't serve. On Windows, `dotnet run` starts it in IIS Express.
 
 ## API Implementation Samples
 
@@ -103,7 +103,7 @@ All samples except `GroupDocs.Viewer.UI.Sample.SystemWeb` target .NET 10 and sta
 
 Every web sample uses these ports, so only one of them can run at a time. The ports and the other launch settings are in `Properties/launchSettings.json` of each sample.
 
-`GroupDocs.Viewer.UI.Sample.SystemWeb` targets .NET Framework 4.8 and runs on Windows. `dotnet run -property:EnableNetFramework=true` starts it in IIS Express at `http://localhost:5000`.
+`GroupDocs.Viewer.UI.Sample.SystemWeb` targets .NET Framework 4.8 and runs on Windows. There `dotnet run` starts it in IIS Express at `http://localhost:5000`.
 
 ### Samples that use two apps
 

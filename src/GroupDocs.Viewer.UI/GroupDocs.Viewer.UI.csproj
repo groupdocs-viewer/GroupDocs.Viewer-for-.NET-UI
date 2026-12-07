@@ -6,8 +6,8 @@
     <PackageId>GroupDocs.Viewer.UI</PackageId>
     <Version>$(GroupDocsViewerUIVersion)</Version>
 
-    <Description>GroupDocs.Viewer.UI is a ASP.NET Core UI viewer of GroupDocs.Viewer for .NET see https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI for more details.</Description>
-    <PackageTags>GroupDocs;Viewer;UI;Angular;ASP.NET Core;</PackageTags>
+    <Description>GroupDocs.Viewer.UI is a UI viewer of GroupDocs.Viewer for .NET for ASP.NET Core and ASP.NET (Web Forms, MVC 5) apps see https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI for more details.</Description>
+    <PackageTags>GroupDocs;Viewer;UI;Angular;ASP.NET Core;WebForms;MVC;</PackageTags>
     <PackageIcon>images\icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 
@@ -17,6 +17,13 @@
   <ItemGroup>
     <None Include="..\..\assets\icon.png" Pack="true" Visible="false" PackagePath="images\icon.png" />
     <None Include="README.md" pack="true" PackagePath="." />
+  </ItemGroup>
+
+  <!-- ASP.NET (System.Web) apps with packages.config: NuGet adds the handler for the UI's files to web.config -->
+  <!-- NOTE: Include, not Update: the outer build, which packs, has no default None items -->
+  <ItemGroup>
+    <None Include="NuGet\web.config.install.xdt" Pack="true" PackagePath="content\" />
+    <None Include="NuGet\web.config.uninstall.xdt" Pack="true" PackagePath="content\" />
   </ItemGroup>
 
   <ItemGroup>

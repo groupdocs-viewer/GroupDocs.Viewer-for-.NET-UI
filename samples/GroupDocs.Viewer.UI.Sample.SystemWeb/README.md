@@ -19,7 +19,7 @@ This sample runs GroupDocs.Viewer.UI in an ASP.NET app on .NET Framework 4.8. We
 
 ```bash
 cd samples/GroupDocs.Viewer.UI.Sample.SystemWeb
-dotnet run -property:EnableNetFramework=true
+dotnet run
 ```
 
 `dotnet run` builds the app and starts it in IIS Express. Open `http://localhost:5000`.
@@ -73,7 +73,7 @@ The app also needs:
 
 - `<httpRuntime targetFramework="4.8" />`. The viewer's API handles requests asynchronously, which needs `targetFramework` 4.5 or later.
 - The integrated pipeline in the application pool, the default of IIS and IIS Express.
-- The binding redirects in `Web.config`. In `packages.config` projects the GroupDocs.Viewer package adds the first five, so copy the other five. In `PackageReference` projects copy all ten, because NuGet doesn't change `Web.config` there.
+- The binding redirects in `Web.config`. In `packages.config` projects, NuGet adds binding redirects when Visual Studio installs the packages. In `PackageReference` projects, copy all ten, because NuGet doesn't change `Web.config` there.
 - Higher upload limits for documents over 4 MB: `maxRequestLength` of `httpRuntime`, in kilobytes, and above 28.6 MB also `maxAllowedContentLength` of `requestLimits`, in bytes. The sample allows 50 MB.
 
 ### Requiring Signed-In Users

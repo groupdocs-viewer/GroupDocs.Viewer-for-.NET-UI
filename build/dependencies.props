@@ -7,10 +7,12 @@
 		<LangVersion>latest</LangVersion>
 	</PropertyGroup>
 
-	<!-- The packages that also run on ASP.NET (System.Web) get the .NET Framework target -->
-	<!-- when EnableNetFramework is true: build with -p:EnableNetFramework=true or set it -->
-	<!-- as an environment variable.                                                     -->
+	<!-- The packages that also run on ASP.NET (System.Web) get the .NET Framework target   -->
+	<!-- when EnableNetFramework is true, which it is on Windows. The packages are built on  -->
+	<!-- Windows. Elsewhere, as in the Docker image's build on Linux, it's false, and        -->
+	<!-- -p:EnableNetFramework=false turns the target off on Windows too.                    -->
 	<PropertyGroup Label="Target Frameworks">
+		<EnableNetFramework Condition="'$(EnableNetFramework)' == '' AND '$(OS)' == 'Windows_NT'">true</EnableNetFramework>
 		<EnableNetFramework Condition="'$(EnableNetFramework)' == ''">false</EnableNetFramework>
 		<NetVersionsWithFramework>$(NetVersions)</NetVersionsWithFramework>
 		<NetVersionsWithFramework Condition="'$(EnableNetFramework)' == 'true'">$(NetVersions);$(NetFrameworkVersion)</NetVersionsWithFramework>

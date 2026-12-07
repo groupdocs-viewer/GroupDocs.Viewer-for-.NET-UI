@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Runs the tests of the code that the .NET Framework (System.Web) target shares with .NET, on .NET Framework 4.8.
-    The referenced projects get their net462 target only with EnableNetFramework=true:
+    Runs the tests of the code that the .NET Framework (System.Web) target shares with .NET, and of the
+    System.Web handlers, on .NET Framework 4.8. On Windows:
 
-      dotnet test ./tests/GroupDocs.Viewer.UI.NetFramework.Tests -p:EnableNetFramework=true
+      dotnet test ./tests/GroupDocs.Viewer.UI.NetFramework.Tests
 
-    The project isn't in GroupDocs.Viewer.UI.sln, which is also built without that property.
+    The referenced projects have their net462 target when EnableNetFramework is true, the default on
+    Windows. The project isn't in GroupDocs.Viewer.UI.sln, which is also built on Linux.
   -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -70,7 +71,7 @@
   </ItemGroup>
 
   <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">
-    <Error Text="Build this project with EnableNetFramework=true, for example: dotnet test ./tests/GroupDocs.Viewer.UI.NetFramework.Tests -p:EnableNetFramework=true. Without it the projects it references have no net462 target." />
+    <Error Text="These tests run on .NET Framework and build on Windows, where EnableNetFramework is true by default. Without it the projects they reference have no net462 target." />
   </Target>
 
 </Project>

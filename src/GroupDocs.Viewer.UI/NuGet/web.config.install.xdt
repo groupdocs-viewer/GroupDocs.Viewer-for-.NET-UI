@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Applied by NuGet in ASP.NET (System.Web) apps that use packages.config. IIS serves the URLs that end in a file
+  extension, such as /viewer/main.js, as static files: this handler passes the URLs under the viewer's UI to
+  ASP.NET. Its path matches UIPath, /viewer by default. A handler that web.config already has keeps its path.
+-->
+<configuration xmlns:xdt="http://schemas.microsoft.com/XML-Document-Transform">
+
+  <!-- If the system.webServer section is absent -->
+  <system.webServer xdt:Transform="InsertIfMissing">
+  </system.webServer>
+
+  <!-- If the section is present, but its handlers are absent -->
+  <system.webServer>
+    <handlers xdt:Transform="InsertIfMissing">
+    </handlers>
+  </system.webServer>
+
+  <system.webServer>
+    <handlers>
+      <add name="GroupDocsViewerUI" path="viewer/*" verb="GET,HEAD" type="System.Web.Handlers.TransferRequestHandler" preCondition="integratedMode,runtimeVersionv4.0" xdt:Transform="InsertIfMissing" xdt:Locator="Match(name)" />
+    </handlers>
+  </system.webServer>
+
+  <!-- Removes a handler of the same name that a parent app adds, right before the handler of this app -->
+  <system.webServer>
+    <handlers>
+      <remove name="GroupDocsViewerUI" xdt:Transform="RemoveAll" xdt:Locator="Match(name)" />
+    </handlers>
+  </system.webServer>
+
+  <system.webServer>
+    <handlers>
+      <remove name="GroupDocsViewerUI" xdt:Transform="InsertBefore(/configuration/system.webServer/handlers/add[@name='GroupDocsViewerUI'])" />
+    </handlers>
+  </system.webServer>
+
+</configuration>

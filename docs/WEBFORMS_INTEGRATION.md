@@ -1,248 +1,241 @@
-# Integrating GroupDocs.Viewer.UI with ASP.NET Web Forms
+# Using GroupDocs.Viewer.UI in ASP.NET Web Forms and MVC 5 apps
 
-GroupDocs.Viewer.UI is built on ASP.NET Core and cannot be directly referenced from ASP.NET Web Forms projects. However, you can deploy the viewer as a standalone service and integrate it into your Web Forms application using one of the approaches below.
+GroupDocs.Viewer.UI runs in ASP.NET apps on .NET Framework, Web Forms and MVC 5 alike, with the same packages as in ASP.NET Core apps. The packages `GroupDocs.Viewer.UI`, `GroupDocs.Viewer.UI.SelfHost.Api`, `GroupDocs.Viewer.UI.Api.Local.Storage` and `GroupDocs.Viewer.UI.Api.Local.Cache`, and the two they depend on, target .NET Framework 4.6.2. The viewer maps its UI and API into `RouteTable.Routes`, the routing that Web Forms and MVC share, and serves them with its own HTTP handlers. It needs no Web API, OWIN or MVC.
 
-## Option 1: Docker Sidecar (Recommended)
+See the [System.Web sample](../samples/GroupDocs.Viewer.UI.Sample.SystemWeb/) for a complete app.
 
-Run the pre-built Docker image alongside your Web Forms application. No code changes required to the viewer.
+## Requirements
 
-### Setup
+- .NET Framework 4.6.2 or later
+- IIS or IIS Express with the integrated pipeline, the default of new application pools
+- `<httpRuntime targetFramework="4.6.2" />` or later in `web.config`. The viewer's API handles requests asynchronously, which needs the request handling of ASP.NET 4.5 or later.
+- A 64-bit process. The build copies the 64-bit `harfbuzz.dll` of GroupDocs.Viewer to `bin` unless the project targets x86. IIS application pools run 64-bit unless *Enable 32-Bit Applications* is on. Visual Studio starts the 64-bit IIS Express when *Use the 64 bit version of IIS Express* is checked in its web project options. In a 32-bit process, which isn't tested, set `<PreferredNativeHarfBuzz>x86</PreferredNativeHarfBuzz>` in the project file to get the 32-bit library.
 
-```bash
-docker run -d --name viewer -p 8080:8080 -v C:\YourDocuments:/app/Files groupdocs/viewer-net-ui
+## Install the packages
+
+```powershell
+Install-Package GroupDocs.Viewer.UI
+Install-Package GroupDocs.Viewer.UI.SelfHost.Api
+Install-Package GroupDocs.Viewer.UI.Api.Local.Storage
+Install-Package GroupDocs.Viewer.UI.Api.Local.Cache
 ```
 
-### Embed in Web Forms Page
+In `packages.config` projects NuGet also adds the handler for the UI's files and the binding redirects to `web.config`. In `PackageReference` projects add them yourself, see [web.config](#webconfig).
 
-**ViewDocument.aspx:**
-```aspx
-<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="ViewDocument.aspx.cs" Inherits="MyApp.ViewDocument" %>
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Document Viewer</title>
-    <style>
-        .viewer-frame {
-            width: 100%;
-            height: 100vh;
-            border: none;
-        }
-    </style>
-</head>
-<body>
-    <iframe id="viewerFrame" runat="server" class="viewer-frame"></iframe>
-</body>
-</html>
-```
+## Map the viewer
 
-**ViewDocument.aspx.cs:**
+Register the viewer's services and map its UI and API in `Application_Start` of `Global.asax.cs`. The viewer gets a service collection of its own: the app's other code doesn't need one.
+
 ```csharp
-public partial class ViewDocument : System.Web.UI.Page
-{
-    // URL of the viewer service
-    private const string ViewerBaseUrl = "http://localhost:8080";
+using System;
+using System.Web;
+using System.Web.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
-    protected void Page_Load(object sender, EventArgs e)
+public class Global : HttpApplication
+{
+    protected void Application_Start(object sender, EventArgs e)
     {
-        var fileName = Request.QueryString["file"];
-        if (!string.IsNullOrEmpty(fileName))
+        var services = new ServiceCollection();
+
+        services.AddGroupDocsViewerUI();
+
+        services.AddGroupDocsViewerSelfHostApi()
+            .AddLocalStorage(Server.MapPath("~/App_Data/Files"))
+            .AddLocalCache(Server.MapPath("~/App_Data/Cache"));
+
+        var viewer = services.BuildServiceProvider();
+
+        RouteTable.Routes.MapGroupDocsViewerUI(viewer, options =>
         {
-            viewerFrame.Attributes["src"] = $"{ViewerBaseUrl}/?initialFile={Uri.EscapeDataString(fileName)}";
-        }
-        else
+            options.UIPath = "/viewer";
+            options.ApiEndpoint = "/viewer-api";
+        });
+        RouteTable.Routes.MapGroupDocsViewerApi(viewer, options =>
         {
-            viewerFrame.Attributes["src"] = ViewerBaseUrl;
-        }
+            options.ApiPath = "/viewer-api";
+        });
+
+        // RouteConfig.RegisterRoutes(RouteTable.Routes); and the rest of the app's setup
     }
 }
 ```
 
-### Usage
+The options are the ones of ASP.NET Core apps: `AddGroupDocsViewerUI(config => ...)` sets the UI, `AddGroupDocsViewerSelfHostApi(config => ...)` the rendering. Open `/viewer` to see the viewer, and `/viewer/?file=report.docx` to open a document.
 
-Navigate to `ViewDocument.aspx?file=report.docx` in your Web Forms app. The viewer loads in the iframe with the specified document.
+- The viewer's routes go before the app's routes, so MVC's `{controller}/{action}/{id}` doesn't take their URLs, and `Url.Action` and `RouteUrl` never return them. The methods can be called before or after `RouteConfig.RegisterRoutes`.
+- The UI takes every URL under `UIPath` and answers 404 for files it doesn't have. A controller or a page at that path, such as an MVC `ViewerController` at `/viewer`, isn't reachable: pick another `UIPath`.
+- `UIPath` can't be the root of the app, or the path of a folder or file that exists in the app.
+- The viewer runs in a virtual directory too. Its URLs then start with the virtual directory, for example `/app/viewer`.
 
-### Docker Compose with IIS
+## web.config
 
-If your Web Forms app runs in IIS alongside Docker Desktop:
+### The handler for the UI's files
 
-```yaml
-services:
-  viewer:
-    image: groupdocs/viewer-net-ui:latest
-    ports:
-      - "8080:8080"
-    volumes:
-      - C:\inetpub\wwwroot\MyApp\Documents:/app/Files
-    restart: unless-stopped
-```
+IIS serves URLs that end in a file extension, such as `/viewer/main.js`, as static files before ASP.NET sees them. This handler passes the URLs under `UIPath` to ASP.NET. Its `path` is `UIPath` without the leading `/`, followed by `/*`:
 
-Both apps share the same document folder. When users upload files through your Web Forms app, they're immediately available in the viewer.
-
----
-
-## Option 2: Standalone ASP.NET Core Service
-
-Deploy the viewer as a separate ASP.NET Core application on a different port or subdomain. This approach works without Docker.
-
-### Deploy the Viewer Service
-
-Create a minimal ASP.NET Core app (see [samples/GroupDocs.Viewer.UI.Sample](../samples/GroupDocs.Viewer.UI.Sample/)):
-
-```csharp
-var builder = WebApplication.CreateBuilder(args);
-
-builder.Services.AddGroupDocsViewerUI();
-builder.Services.AddControllers()
-    .AddGroupDocsViewerSelfHostApi()
-    .AddLocalStorage(@"C:\SharedDocuments")
-    .AddLocalCache(@"C:\ViewerCache");
-
-var app = builder.Build();
-
-app.UseRouting();
-app.UseEndpoints(endpoints =>
-{
-    endpoints.MapGroupDocsViewerUI(options =>
-    {
-        options.UIPath = "/";
-        options.ApiEndpoint = "/viewer-api";
-    });
-    endpoints.MapGroupDocsViewerApi(options =>
-    {
-        options.ApiPath = "/viewer-api";
-    });
-});
-
-app.Run("http://localhost:8080");
-```
-
-Publish and run as a Windows Service or in IIS (separate application pool):
-
-```bash
-dotnet publish -c Release -o C:\Services\ViewerUI
-```
-
-### IIS Configuration
-
-Host both apps in IIS on the same domain using different paths:
-
-```
-Default Web Site
-├── /                → Web Forms app (MyApp)
-└── /viewer          → ASP.NET Core viewer (reverse proxy to localhost:8080)
-```
-
-**IIS URL Rewrite rule** (web.config of the Web Forms app):
 ```xml
 <system.webServer>
-  <rewrite>
-    <rules>
-      <rule name="Viewer Proxy" stopProcessing="true">
-        <match url="^viewer/(.*)" />
-        <action type="Rewrite" url="http://localhost:8080/{R:1}" />
-      </rule>
-    </rules>
-  </rewrite>
+  <handlers>
+    <remove name="GroupDocsViewerUI" />
+    <add name="GroupDocsViewerUI" path="viewer/*" verb="GET,HEAD"
+         type="System.Web.Handlers.TransferRequestHandler"
+         preCondition="integratedMode,runtimeVersionv4.0" />
+  </handlers>
 </system.webServer>
 ```
 
-With this setup, your Web Forms pages can link directly to `/viewer/?initialFile=report.docx` without cross-origin issues.
+- NuGet adds it in `packages.config` projects. If you change `UIPath`, change `path` too. An update of the package keeps the changed path, and uninstalling the package removes the handler only if its path is still `viewer/*`.
+- The `<remove>` keeps an app in a virtual directory working when its parent app has the same handler.
+- Without the handler, the viewer page shows the handler to add instead of the viewer.
+- A `UIPath` that ends in `.ashx`, such as `/viewer.ashx`, needs no handler: ASP.NET handles those URLs anyway.
 
-### Embed in Web Forms
+The API's URLs, such as `/viewer-api/view-data`, have no file extension and need no handler.
 
-Same iframe approach as Option 1, but use relative URLs:
+### Binding redirects
+
+The packages depend on the Microsoft.Extensions 6.0 libraries and on the dependencies of GroupDocs.Viewer, whose assembly versions differ from the ones their callers were built against. The app needs these redirects:
+
+```xml
+<runtime>
+  <assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">
+    <dependentAssembly>
+      <assemblyIdentity name="System.Buffers" publicKeyToken="cc7b13ffcd2ddd51" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-4.0.5.0" newVersion="4.0.5.0" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="System.Memory" publicKeyToken="cc7b13ffcd2ddd51" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-4.0.5.0" newVersion="4.0.5.0" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="System.Numerics.Vectors" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-4.1.6.0" newVersion="4.1.6.0" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="System.Runtime.CompilerServices.Unsafe" publicKeyToken="b03f5f7f11d50a3a" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.3.0" newVersion="6.0.3.0" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="System.Text.Encodings.Web" publicKeyToken="cc7b13ffcd2ddd51" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.0.1" newVersion="6.0.0.1" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="Microsoft.Extensions.Caching.Abstractions" publicKeyToken="adb9793829ddae60" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.0.1" newVersion="6.0.0.1" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="Microsoft.Extensions.Configuration.Abstractions" publicKeyToken="adb9793829ddae60" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.0.1" newVersion="6.0.0.1" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="Microsoft.Extensions.Logging.Abstractions" publicKeyToken="adb9793829ddae60" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.0.4" newVersion="6.0.0.4" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="Microsoft.Extensions.Options" publicKeyToken="adb9793829ddae60" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.0.1" newVersion="6.0.0.1" />
+    </dependentAssembly>
+    <dependentAssembly>
+      <assemblyIdentity name="Microsoft.Extensions.Primitives" publicKeyToken="adb9793829ddae60" culture="neutral" />
+      <bindingRedirect oldVersion="0.0.0.0-6.0.0.1" newVersion="6.0.0.1" />
+    </dependentAssembly>
+  </assemblyBinding>
+</runtime>
+```
+
+- In `packages.config` projects the GroupDocs.Viewer packages add the first five, and one for System.Security.Cryptography.Pkcs. Visual Studio's NuGet adds the others when it installs the packages, unless the `bindingRedirects` section of `NuGet.Config` sets `skip` to `true`. Check that `web.config` has all ten.
+- In `PackageReference` projects NuGet doesn't change `web.config`: add the ten yourself. Packages that the app uses besides the viewer may need newer versions, so keep the highest `newVersion` when the app already redirects an assembly.
+
+### Upload limits
+
+The viewer's upload button sends the file in one request. ASP.NET accepts 4 MB by default and IIS 28.6 MB. To allow 50 MB:
+
+```xml
+<system.web>
+  <!-- in kilobytes -->
+  <httpRuntime targetFramework="4.8" maxRequestLength="51200" />
+</system.web>
+<system.webServer>
+  <security>
+    <requestFiltering>
+      <!-- in bytes -->
+      <requestLimits maxAllowedContentLength="52428800" />
+    </requestFiltering>
+  </security>
+</system.webServer>
+```
+
+Uploading a file from a URL isn't supported on .NET Framework: the API answers that it isn't supported.
+
+## Documents, cache and license
+
+Keep the documents, the cache and the license in `App_Data` or outside the site. IIS doesn't serve `App_Data`, while it serves other folders of the site, documents included, to anyone who knows their URLs.
+
+Set the license with `SetLicensePath`, or set the `GROUPDOCS_LIC_PATH` environment variable:
 
 ```csharp
-viewerFrame.Attributes["src"] = $"/viewer/?initialFile={Uri.EscapeDataString(fileName)}";
+services.AddGroupDocsViewerSelfHostApi(config =>
+{
+    config.SetLicensePath(Server.MapPath("~/App_Data/GroupDocs.Viewer.lic"));
+});
 ```
 
----
+## Require signed-in users
 
-## Option 3: Direct Link (Simplest)
+The viewer doesn't authenticate users, and MVC filters, such as a global `[Authorize]`, don't run for its handlers. To let only signed-in users in, call `RequireAuthorization` on what `MapGroupDocsViewerUI` and `MapGroupDocsViewerApi` return. Apply it to both: applying it to the UI alone leaves the API, and with it every document, open to anyone.
 
-If you don't need the viewer embedded in your Web Forms layout, simply link to it:
-
-```aspx
-<asp:HyperLink runat="server" ID="viewLink"
-    NavigateUrl='<%# "http://localhost:8080/?initialFile=" + Eval("FileName") %>'
-    Target="_blank"
-    Text="View Document" />
+```csharp
+RouteTable.Routes.MapGroupDocsViewerUI(viewer)
+    .RequireAuthorization("Viewers"); // signed-in users in the Viewers role
+RouteTable.Routes.MapGroupDocsViewerApi(viewer)
+    .RequireAuthorization("Viewers");
 ```
 
-Or in a GridView:
+- `RequireAuthorization()` lets in every signed-in user.
+- `RequireAuthorization("Editors", "Viewers")` lets in signed-in users in one of the roles.
+- `RequireAuthorization(context => ...)` lets in the requests for which the function returns `true`.
 
-```aspx
-<asp:GridView ID="documentsGrid" runat="server" AutoGenerateColumns="false">
-    <Columns>
-        <asp:BoundField DataField="FileName" HeaderText="Document" />
-        <asp:BoundField DataField="Size" HeaderText="Size" />
-        <asp:HyperLinkField
-            DataNavigateUrlFields="FileName"
-            DataNavigateUrlFormatString="http://localhost:8080/?initialFile={0}"
-            Text="View"
-            Target="_blank"
-            HeaderText="" />
-    </Columns>
-</asp:GridView>
-```
+A request must pass every rule. One that fails gets 401 when the user isn't signed in and 403 when the user is. Forms authentication turns the UI's 401 into a redirect to its login page, but not the API's: the viewer's page reads the API's status.
 
----
+An `<authorization>` rule in `web.config` also covers the viewer's URLs. With forms authentication it answers the API's requests with a redirect to the login page instead of 401, though. Use `RequireAuthorization` for the API.
 
-## Shared File Storage
+## Logging
 
-All three options require the viewer service to access the same documents as your Web Forms app. Common approaches:
+The viewer logs through the `ILoggerFactory` of its services when there is one, for example after `services.AddLogging(...)` of the Microsoft.Extensions.Logging package. Without one it logs nothing.
 
-| Approach | Setup | Best For |
+## Differences from ASP.NET Core apps
+
+| | ASP.NET Core | ASP.NET (System.Web) |
 |---|---|---|
-| Shared folder | Both apps point to the same directory | Single server |
-| Network share | UNC path (`\\server\documents`) | Multiple servers |
-| Azure Blob Storage | Use `AddAzureBlobStorage()` in the viewer | Cloud deployments |
-| AWS S3 | Use `AddAwsS3Storage()` in the viewer | AWS deployments |
+| Setup | `AddControllers().AddGroupDocsViewerSelfHostApi()`, `endpoints.Map...` | `new ServiceCollection().AddGroupDocsViewerSelfHostApi()`, `RouteTable.Routes.Map...` |
+| UI's files | Served by the endpoints | Need the handler in `web.config`, or a `UIPath` that ends in `.ashx` |
+| Uploading a file from a URL | Supported | Not supported |
+| Setup errors | Warnings in the log | An exception at `Map...` for setups that can't work: the classic pipeline, `httpRuntime` below 4.5, `UIPath` on disk, no storage registered |
+| Cache headers of the UI's files | None | `Cache-Control: private` |
 
-### Shared Folder Example
+The API answers the same requests with the same status codes, content types and JSON.
 
-Web Forms app saves uploads to `C:\SharedDocuments`:
-```csharp
-// Web Forms upload handler
-fileUpload.SaveAs(Path.Combine(@"C:\SharedDocuments", fileUpload.FileName));
+## Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| The viewer page shows a handler to add to `web.config` | IIS served the UI's files as static files. Add the [handler](#the-handler-for-the-uis-files), with the `path` of your `UIPath`. |
+| HTTP 500.19, "Cannot add duplicate collection entry" with `GroupDocsViewerUI` | The parent app has the handler too. Put `<remove name="GroupDocsViewerUI" />` before the `<add>`. |
+| "The app has a folder or file at /viewer, the UIPath of the viewer's UI" | Rename the folder or file, or set `UIPath` to another path. |
+| "The viewer's API handles requests asynchronously, which needs the request handling of ASP.NET 4.5 or later" | Set `targetFramework` of `httpRuntime`, and remove `aspnet:UseTaskFriendlySynchronizationContext` from `appSettings` if it is false. |
+| "The viewer's UI runs in the integrated pipeline of IIS only" | Set the application pool to the integrated pipeline. |
+| "No IFileStorage implementation is registered" | Add a storage provider after `AddGroupDocsViewerSelfHostApi()`, for example `.AddLocalStorage(...)`. |
+| `FileLoadException` or `FileNotFoundException` for System.Memory, Microsoft.Extensions or another dependency | Add the [binding redirects](#binding-redirects). |
+| Uploads fail with 413, or with "Maximum request length exceeded" | Raise the [upload limits](#upload-limits). |
+| The first document after the app starts takes much longer than the next ones | The first request loads the rendering engine. |
+| A document can't be deleted or replaced for a few minutes after it was viewed | The viewer keeps each viewed document open for 5 minutes after its last request. Shorten the time with `config.ConfigureInternalCaching(options => options.SetCacheEntryExpirationTimeoutMinutes(1))` in `AddGroupDocsViewerSelfHostApi`, or turn it off with `options.DisableInternalCache()`, which makes viewing slower. |
+
+## Running the viewer as a separate service
+
+Apps that can't use the packages, such as apps on .NET Framework 4.6.1 or earlier, or in the classic pipeline, can run the viewer as a separate service: the [Docker image](../README.md#running-in-docker), or an ASP.NET Core app with the viewer, such as the [basic sample](../samples/GroupDocs.Viewer.UI.Sample/). Give it the documents in a folder that both apps reach. The app then shows the viewer in an iframe, or links to it:
+
+```html
+<iframe src="https://viewer.example.com/?file=report.docx" style="width: 100%; height: 100vh; border: none"></iframe>
 ```
 
-Viewer service reads from the same path:
-```csharp
-.AddLocalStorage(@"C:\SharedDocuments")
-```
-
----
-
-## Security Considerations
-
-When exposing the viewer service:
-
-1. **Bind to localhost only** if the viewer and Web Forms app run on the same server. Use IIS reverse proxy for external access.
-2. **Network isolation** — in Docker, use a private network between containers instead of publishing ports.
-3. **Authentication** — the viewer does not include authentication. Place it behind your existing auth layer (IIS Windows Auth, reverse proxy with auth, etc.).
-4. **CORS** — if the viewer runs on a different origin, configure CORS in the ASP.NET Core app:
-   ```csharp
-   builder.Services.AddCors(options =>
-   {
-       options.AddDefaultPolicy(policy =>
-       {
-           policy.WithOrigins("http://your-webforms-app")
-                 .AllowAnyHeader()
-                 .AllowAnyMethod();
-       });
-   });
-   app.UseCors();
-   ```
-
----
-
-## Summary
-
-| Approach | Effort | Docker Required | Same Domain | Best For |
-|---|---|---|---|---|
-| Docker sidecar | Minimal | Yes | No (iframe) | Quick setup, isolated deployment |
-| Standalone service | Low | No | Yes (via IIS proxy) | Production, same-server hosting |
-| Direct link | None | Either | N/A | Simplest, opens in new tab |
-
-All approaches reuse the existing GroupDocs.Viewer.UI without modification. The Web Forms app only needs an iframe or hyperlink to integrate the viewer.
+The service doesn't authenticate users: anyone who reaches it can open the documents in its folder. Keep it on a network that only the app's users reach, or behind a reverse proxy that checks who they are.

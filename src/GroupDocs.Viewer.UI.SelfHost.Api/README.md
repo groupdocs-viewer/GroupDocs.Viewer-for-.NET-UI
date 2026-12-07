@@ -79,6 +79,29 @@ app
 await app.RunAsync();
 ```
 
+### ASP.NET Web Forms and MVC 5
+
+On .NET Framework 4.6.2 or later, the viewer gets a service collection of its own, and `RouteTable.Routes` maps it. In `Application_Start` of `Global.asax.cs`:
+
+```cs
+var services = new ServiceCollection();
+
+services.AddGroupDocsViewerUI();
+
+services.AddGroupDocsViewerSelfHostApi(config =>
+    {
+        config.SetLicensePath(Server.MapPath("~/App_Data/GroupDocs.Viewer.lic"));
+    })
+    .AddLocalStorage(Server.MapPath("~/App_Data/Files"));
+
+var viewer = services.BuildServiceProvider();
+
+RouteTable.Routes.MapGroupDocsViewerUI(viewer);
+RouteTable.Routes.MapGroupDocsViewerApi(viewer);
+```
+
+The configuration options are the same. Uploading a file from a URL isn't supported on .NET Framework. See [Using GroupDocs.Viewer.UI in ASP.NET Web Forms and MVC 5 apps](https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI/blob/main/docs/WEBFORMS_INTEGRATION.md) for the `web.config` settings the app needs.
+
 ## Configuration Options
 
 The SelfHost API implementation provides the following configuration options:

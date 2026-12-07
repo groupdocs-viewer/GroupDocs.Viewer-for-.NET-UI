@@ -6,7 +6,7 @@ GroupDocs.Viewer.UI is a feature-rich UI designed to work with [GroupDocs.Viewer
 
 ## Installation and integration
 
-To integrate GroupDocs.Viewer.UI in your ASP.NET Core project:
+To integrate GroupDocs.Viewer.UI in your ASP.NET Core project, follow the steps below. For ASP.NET Web Forms and MVC 5 apps on .NET Framework, see [ASP.NET Web Forms and MVC 5](#aspnet-web-forms-and-mvc-5).
 
 ### Add required packages
 
@@ -77,6 +77,34 @@ builder.Services
 For more information about trial limitations, refer to the [Licensing and Evaluation](https://docs.groupdocs.com/viewer/net/licensing-and-evaluation/) documentation.
 
 To request a temporary license, visit [GroupDocs.Viewer for .NET](https://products.groupdocs.com/viewer/net/) and click the **Start Free Trial** button.
+
+### ASP.NET Web Forms and MVC 5
+
+The same packages run in ASP.NET apps on .NET Framework 4.6.2 or later, Web Forms and MVC 5 alike. Register the viewer's services and map the viewer in `Application_Start` of `Global.asax.cs`:
+
+```cs
+var services = new ServiceCollection();
+
+services.AddGroupDocsViewerUI();
+
+services.AddGroupDocsViewerSelfHostApi()
+    .AddLocalStorage(Server.MapPath("~/App_Data/Files"))
+    .AddLocalCache(Server.MapPath("~/App_Data/Cache"));
+
+var viewer = services.BuildServiceProvider();
+
+RouteTable.Routes.MapGroupDocsViewerUI(viewer, options =>
+{
+    options.UIPath = "/viewer";
+    options.ApiEndpoint = "/viewer-api";
+});
+RouteTable.Routes.MapGroupDocsViewerApi(viewer, options =>
+{
+    options.ApiPath = "/viewer-api";
+});
+```
+
+`web.config` also needs a handler for the UI's files and binding redirects, which NuGet adds in `packages.config` projects. See [Using GroupDocs.Viewer.UI in ASP.NET Web Forms and MVC 5 apps](https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI/blob/main/docs/WEBFORMS_INTEGRATION.md) and the [System.Web sample](https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI/tree/main/samples/GroupDocs.Viewer.UI.Sample.SystemWeb).
 
 ## UI Overview
 

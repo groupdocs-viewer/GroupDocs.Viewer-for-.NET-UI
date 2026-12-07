@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Applied by NuGet in ASP.NET (System.Web) apps that use packages.config, also before it installs another version.
+  Removes the handler that web.config.install.xdt added, unless its path was changed to match another UIPath:
+  that handler stays, so an update keeps it.
+-->
+<configuration xmlns:xdt="http://schemas.microsoft.com/XML-Document-Transform">
+
+  <system.webServer>
+    <handlers>
+      <!-- NOTE: an XPath, because Condition() drops a predicate's last ']' -->
+      <remove xdt:Transform="RemoveAll" xdt:Locator="XPath(/configuration/system.webServer/handlers[add[@name='GroupDocsViewerUI' and @path='viewer/*']]/remove[@name='GroupDocsViewerUI'])" />
+      <add xdt:Transform="RemoveAll" xdt:Locator="Condition(@name='GroupDocsViewerUI' and @path='viewer/*')" />
+    </handlers>
+  </system.webServer>
+
+</configuration>

@@ -29,6 +29,8 @@ Only the routes that `MapGroupDocsViewerApi` maps reach the viewer controller. O
 
 See the [authorization sample app](https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI/tree/main/samples/GroupDocs.Viewer.UI.Sample.Authorization) for a complete example with sign-in and a role-based policy.
 
+In ASP.NET Web Forms and MVC 5 apps on .NET Framework, `RouteTable.Routes.MapGroupDocsViewerApi(...)` returns a builder with `RequireAuthorization()`, `RequireAuthorization(params string[] roles)` and `RequireAuthorization(Func<HttpContextBase, bool>)`. MVC filters don't run for the viewer's handlers. See [Using GroupDocs.Viewer.UI in ASP.NET Web Forms and MVC 5 apps](https://github.com/groupdocs-viewer/GroupDocs.Viewer-for-.NET-UI/blob/main/docs/WEBFORMS_INTEGRATION.md#require-signed-in-users).
+
 ### Error Handling
 
 Types that enable you to display custom error messages can be found in the [ErrorHandling](./ErrorHandling) folder.
