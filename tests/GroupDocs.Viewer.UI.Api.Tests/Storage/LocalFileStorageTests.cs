@@ -161,7 +161,8 @@ namespace GroupDocs.Viewer.UI.Api.Tests.Storage
         [Fact]
         public async Task ReadFileStreamAsync_WithNestedPath_ShouldReturnContent()
         {
-            await using var stream = await _storage.ReadFileStreamAsync("sub/inner.txt");
+            // Not "await using": Stream has no DisposeAsync on .NET Framework, where this test also runs
+            using var stream = await _storage.ReadFileStreamAsync("sub/inner.txt");
             using var reader = new StreamReader(stream);
 
             Assert.Equal("inner", await reader.ReadToEndAsync());

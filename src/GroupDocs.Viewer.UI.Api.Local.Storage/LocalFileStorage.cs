@@ -11,8 +11,9 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
 {
     public class LocalFileStorage : IFileStorage
     {
+        // Windows paths are case-insensitive
         private static readonly StringComparison PathComparison =
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         private readonly string _storagePath;
         private readonly TimeSpan _waitTimeout = TimeSpan.FromMilliseconds(100);
@@ -24,6 +25,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
 
         private IEnumerable<FileSystemEntry> ListFiles(string folderPath)
         {
+            var rootPath = Path.GetFullPath(_storagePath);
             var folderFullPath = ResolvePath(folderPath);
 
             var dirs = Directory.GetDirectories(folderFullPath)
@@ -31,8 +33,8 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
                 .Where(fileInfo => !fileInfo.Attributes.HasFlag(FileAttributes.Hidden))
                 .OrderBy(fileInfo => fileInfo.Name)
                 .ThenByDescending(fileInfo => fileInfo.CreationTime)
-                .Select(directory => 
-                     FileSystemEntry.Directory(directory.Name, Path.GetRelativePath(_storagePath, directory.FullName), 0L));
+                .Select(directory =>
+                     FileSystemEntry.Directory(directory.Name, GetRelativePath(rootPath, directory.FullName), 0L));
 
             var files = Directory
                 .GetFiles(folderFullPath)
@@ -41,7 +43,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
                 .OrderBy(fileInfo => fileInfo.Name)
                 .ThenByDescending(fileInfo => fileInfo.CreationTime)
                 .Select(file =>
-                    FileSystemEntry.File(file.Name, Path.GetRelativePath(_storagePath, file.FullName), file.Length));
+                    FileSystemEntry.File(file.Name, GetRelativePath(rootPath, file.FullName), file.Length));
 
             var dirsAndFiles = dirs.Concat(files);
             return dirsAndFiles;
@@ -53,7 +55,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
         public async Task<byte[]> ReadFileAsync(string filePath, CancellationToken cancellationToken = default)
         {
             var fullPath = ResolvePath(filePath);
-            await using FileStream fs = await GetStreamAsync(fullPath, FileMode.Open, FileAccess.Read, FileShare.None);
+            using FileStream fs = await GetStreamAsync(fullPath, FileMode.Open, FileAccess.Read, FileShare.None);
             var memoryStream = new MemoryStream();
             await fs.CopyToAsync(memoryStream);
 
@@ -73,8 +75,10 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
             var fullPath = ResolvePath(newFileName);
             var fileMode = rewrite ? FileMode.Create : FileMode.CreateNew;
 
-            await using FileStream fs = await GetStreamAsync(fullPath, fileMode, FileAccess.Write, FileShare.None);
+            // FileStream has no DisposeAsync on .NET Framework: flush here so Dispose doesn't write synchronously
+            using FileStream fs = await GetStreamAsync(fullPath, fileMode, FileAccess.Write, FileShare.None);
             await fs.WriteAsync(bytes, 0, bytes.Length);
+            await fs.FlushAsync();
 
             return newFileName;
         }
@@ -168,13 +172,14 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
             if (relativePath.Length == 0)
                 return rootPath;
 
-            // Drive-qualified paths on Windows, e.g. "C:\file.docx" or "C:file.docx"
-            if (Path.IsPathRooted(relativePath))
-                throw CreateAccessDeniedException();
-
             string fullPath;
             try
             {
+                // Drive-qualified paths on Windows, e.g. "C:\file.docx" or "C:file.docx".
+                // Inside the try: on .NET Framework IsPathRooted throws on characters such as '<' or '|'.
+                if (Path.IsPathRooted(relativePath))
+                    throw CreateAccessDeniedException();
+
                 fullPath = Path.GetFullPath(Path.Combine(rootPath, relativePath));
             }
             catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
@@ -191,12 +196,30 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
 
         private static bool IsPathInside(string fullPath, string rootPath)
         {
-            var rootPathWithSeparator = Path.EndsInDirectorySeparator(rootPath)
-                ? rootPath
-                : rootPath + Path.DirectorySeparatorChar;
+            var rootPathWithSeparator = WithTrailingSeparator(rootPath);
 
             return fullPath.StartsWith(rootPathWithSeparator, PathComparison)
                 || string.Equals(fullPath + Path.DirectorySeparatorChar, rootPathWithSeparator, PathComparison);
+        }
+
+        // The path of an entry listed in a folder inside the storage folder, relative to the storage folder
+        private static string GetRelativePath(string rootPath, string entryFullPath)
+        {
+            var rootPathWithSeparator = WithTrailingSeparator(rootPath);
+
+            if (!entryFullPath.StartsWith(rootPathWithSeparator, PathComparison))
+                throw CreateAccessDeniedException();
+
+            return entryFullPath.Substring(rootPathWithSeparator.Length);
+        }
+
+        private static string WithTrailingSeparator(string path)
+        {
+            var lastChar = path.Length > 0 ? path[path.Length - 1] : '\0';
+
+            return lastChar == Path.DirectorySeparatorChar || lastChar == Path.AltDirectorySeparatorChar
+                ? path
+                : path + Path.DirectorySeparatorChar;
         }
 
         // NOTE: the message must not include the path, it is returned to the client

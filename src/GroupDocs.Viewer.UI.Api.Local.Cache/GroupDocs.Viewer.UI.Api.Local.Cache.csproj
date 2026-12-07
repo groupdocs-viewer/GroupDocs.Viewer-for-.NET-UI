@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(NetVersions)</TargetFrameworks>
+    <TargetFrameworks>$(NetVersionsWithFramework)</TargetFrameworks>
 
     <PackageId>GroupDocs.Viewer.UI.Api.Local.Cache</PackageId>
     <Version>$(GroupDocsViewerUIVersion)</Version>
@@ -19,6 +19,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GroupDocs.Viewer.UI.Core\GroupDocs.Viewer.UI.Core.csproj" />
+  </ItemGroup>
+
+  <!-- .NET (Core) has System.Text.Json in the shared framework -->
+  <ItemGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'">
+    <PackageReference Include="System.Text.Json" Version="$(SystemTextJson)" />
   </ItemGroup>
 
 </Project>

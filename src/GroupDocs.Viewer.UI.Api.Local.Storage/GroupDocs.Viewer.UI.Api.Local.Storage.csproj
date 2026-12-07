@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>$(NetVersions)</TargetFrameworks>
+    <TargetFrameworks>$(NetVersionsWithFramework)</TargetFrameworks>
 
     <PackageId>GroupDocs.Viewer.UI.Api.Local.Storage</PackageId>
     <Version>$(GroupDocsViewerUIVersion)</Version>

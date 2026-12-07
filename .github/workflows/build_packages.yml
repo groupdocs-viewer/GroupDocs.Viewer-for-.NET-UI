@@ -9,6 +9,8 @@ jobs:
     runs-on: windows-latest
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # Builds the net462 target of the packages that also run on ASP.NET (System.Web)
+      EnableNetFramework: true
     steps:
       - name: Checkout
         uses: actions/checkout@v7

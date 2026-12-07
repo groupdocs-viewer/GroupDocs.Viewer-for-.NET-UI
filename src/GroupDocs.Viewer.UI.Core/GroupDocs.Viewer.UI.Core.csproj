@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>$(NetStandardVersion)</TargetFramework>
+    <!-- net462, when enabled, so .NET Framework apps get the dependency versions pinned for it -->
+    <TargetFrameworks>$(NetStandardVersionWithFramework)</TargetFrameworks>
 
     <PackageId>GroupDocs.Viewer.UI.Core</PackageId>
     <Version>$(GroupDocsViewerUIVersion)</Version>
@@ -19,6 +20,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftExtensionsDependencyInjectionAbstractions)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'">
+    <PackageReference Include="System.ValueTuple" Version="$(SystemValueTuple)" />
   </ItemGroup>
 
 </Project>

@@ -8,3 +8,4 @@
 [assembly: InternalsVisibleTo("GroupDocs.Viewer.UI.Api.AzureBlob.Storage")]
 [assembly: InternalsVisibleTo("GroupDocs.Viewer.UI.Api.Cloud.Storage")]
 [assembly: InternalsVisibleTo("GroupDocs.Viewer.UI.Api.Tests")]
+[assembly: InternalsVisibleTo("GroupDocs.Viewer.UI.NetFramework.Tests")]

@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Runs the tests of the code that the .NET Framework (System.Web) target shares with .NET, on .NET Framework 4.8.
+    The referenced projects get their net462 target only with EnableNetFramework=true:
+
+      dotnet test ./tests/GroupDocs.Viewer.UI.NetFramework.Tests -p:EnableNetFramework=true
+
+    The project isn't in GroupDocs.Viewer.UI.sln, which is also built without that property.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Moq" Version="4.21.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- For the implicit System.Net.Http using -->
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Core\GroupDocs.Viewer.UI.Core.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Cache\GroupDocs.Viewer.UI.Api.Local.Cache.csproj" />
+    <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Storage\GroupDocs.Viewer.UI.Api.Local.Storage.csproj" />
+  </ItemGroup>
+
+  <!-- Tests of the shared code, linked from the .NET test project -->
+  <ItemGroup>
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Caching\LocalFileCacheTests.cs" Link="Linked\Caching\LocalFileCacheTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Caching\NoopFileCacheTests.cs" Link="Linked\Caching\NoopFileCacheTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Entities\*.cs" LinkBase="Linked\Entities" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\LocalFileStorageTests.cs" Link="Linked\Storage\LocalFileStorageTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\StoragePathTests.cs" Link="Linked\Storage\StoragePathTests.cs" />
+  </ItemGroup>
+
+  <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">
+    <Error Text="Build this project with EnableNetFramework=true, for example: dotnet test ./tests/GroupDocs.Viewer.UI.NetFramework.Tests -p:EnableNetFramework=true. Without it the projects it references have no net462 target." />
+  </Target>
+
+</Project>

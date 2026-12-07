@@ -32,6 +32,8 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       DOTNET_NOLOGO: true
+      # Builds the net462 target of the packages that also run on ASP.NET (System.Web)
+      EnableNetFramework: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -60,6 +62,12 @@ jobs:
       # trx and overwrite each other, so only one framework's results survive.
       - name: Run tests
         run: dotnet test ./tests/GroupDocs.Viewer.UI.Api.Tests/GroupDocs.Viewer.UI.Api.Tests.csproj --no-build --configuration Release --verbosity normal --logger "trx;LogFilePrefix=test-results" --collect:"XPlat Code Coverage"
+
+      # The same tests of the shared code on .NET Framework 4.8. The project isn't in the
+      # solution, so it's built here.
+      - name: Run .NET Framework tests
+        if: always()
+        run: dotnet test ./tests/GroupDocs.Viewer.UI.NetFramework.Tests/GroupDocs.Viewer.UI.NetFramework.Tests.csproj --configuration Release --verbosity normal --logger "trx;LogFilePrefix=test-results"
 
       - name: Upload test results
         if: always()

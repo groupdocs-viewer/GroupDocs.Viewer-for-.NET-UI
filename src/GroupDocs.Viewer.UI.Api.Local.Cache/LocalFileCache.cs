@@ -9,8 +9,9 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
 {
     public class LocalFileCache : IFileCache
     {
+        // Windows paths are case-insensitive
         private static readonly StringComparison PathComparison =
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         /// <summary>
         /// The Relative or absolute path to the cache folder.
@@ -130,27 +131,31 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
 
             string cacheFilePath = GetCacheFilePath(cacheKey, filePath);
 
+            // FileStream has no DisposeAsync on .NET Framework: each branch flushes so Dispose doesn't write synchronously
             if (value is byte[] data)
             {
-                await using FileStream dst = await GetStreamAsync(cacheFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
+                using FileStream dst = await GetStreamAsync(cacheFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
                 await dst.WriteAsync(data, 0, data.Length);
+                await dst.FlushAsync();
             }
             else if (value is Stream src)
             {
-                await using FileStream dst = await GetStreamAsync(cacheFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
+                using FileStream dst = await GetStreamAsync(cacheFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
 
                 if (src.CanSeek)
                     src.Position = 0;
 
                 await src.CopyToAsync(dst);
+                await dst.FlushAsync();
             }
             else
             {
                 var options = new JsonSerializerOptions { WriteIndented = true };
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(value, options);
 
-                await using FileStream stream = await GetStreamAsync(cacheFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
+                using FileStream stream = await GetStreamAsync(cacheFilePath, FileMode.Create, FileAccess.Write, FileShare.None);
                 await stream.WriteAsync(bytes, 0, bytes.Length);
+                await stream.FlushAsync();
             }
         }
 
@@ -181,7 +186,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
             object data;
             try
             {
-                await using var stream = await GetStreamAsync(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var stream = await GetStreamAsync(cachePath, FileMode.Open, FileAccess.Read, FileShare.Read);
                 data = await JsonSerializer.DeserializeAsync<TEntry>(stream);
             }
             catch (JsonException)
@@ -223,7 +228,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
         private string GetCacheFilePath(string cacheKey, string filePath)
         {
             // Cache keys are file names, e.g. "p1.html", or "p1_styles.css" for a page resource
-            if (string.IsNullOrEmpty(cacheKey) || cacheKey == "." || cacheKey == ".." || Path.GetFileName(cacheKey) != cacheKey)
+            if (string.IsNullOrEmpty(cacheKey) || cacheKey == "." || cacheKey == ".." || !IsFileName(cacheKey))
                 throw CreateAccessDeniedException();
 
             string cacheDirPath = GetCacheDirPath(filePath);
@@ -238,14 +243,34 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
             return cacheFilePath;
         }
 
+        private static bool IsFileName(string cacheKey)
+        {
+            try
+            {
+                return Path.GetFileName(cacheKey) == cacheKey;
+            }
+            catch (ArgumentException)
+            {
+                // .NET Framework throws on characters that can't appear in a path, such as '<' or '|'
+                return false;
+            }
+        }
+
         private static bool IsPathInside(string fullPath, string rootPath)
         {
-            string rootPathWithSeparator = Path.EndsInDirectorySeparator(rootPath)
-                ? rootPath
-                : rootPath + Path.DirectorySeparatorChar;
+            string rootPathWithSeparator = WithTrailingSeparator(rootPath);
 
             return fullPath.StartsWith(rootPathWithSeparator, PathComparison)
                 || string.Equals(fullPath + Path.DirectorySeparatorChar, rootPathWithSeparator, PathComparison);
+        }
+
+        private static string WithTrailingSeparator(string path)
+        {
+            var lastChar = path.Length > 0 ? path[path.Length - 1] : '\0';
+
+            return lastChar == Path.DirectorySeparatorChar || lastChar == Path.AltDirectorySeparatorChar
+                ? path
+                : path + Path.DirectorySeparatorChar;
         }
 
         // NOTE: the message must not include the path, it is returned to the client
@@ -317,7 +342,7 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
             {
                 try
                 {
-                    bytes = await File.ReadAllBytesAsync(path);
+                    bytes = await ReadAllBytesAsync(path);
                 }
                 catch (IOException)
                 {
@@ -333,6 +358,21 @@ namespace GroupDocs.Viewer.UI.Api.Local.Cache
 
             return bytes;
         }
+
+#if NETFRAMEWORK
+        private static async Task<byte[]> ReadAllBytesAsync(string path)
+        {
+            // Same sharing as File.ReadAllBytesAsync, which .NET Framework doesn't have
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 4096, useAsync: true);
+            using var memoryStream = new MemoryStream();
+            await stream.CopyToAsync(memoryStream);
+
+            return memoryStream.ToArray();
+        }
+#else
+        private static Task<byte[]> ReadAllBytesAsync(string path) => File.ReadAllBytesAsync(path);
+#endif
 
         private byte[] GetBytes(string path)
         {

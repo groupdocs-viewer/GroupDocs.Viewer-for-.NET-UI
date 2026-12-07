@@ -2,7 +2,20 @@
 	<PropertyGroup Label="SDK Versions">
 		<NetVersions>net6.0;net8.0;net10.0</NetVersions>
 		<NetStandardVersion>netstandard2.0</NetStandardVersion>
+		<!-- ASP.NET on .NET Framework (System.Web): WebForms and MVC 5 apps. Matches GroupDocs.Viewer's own floor. -->
+		<NetFrameworkVersion>net462</NetFrameworkVersion>
 		<LangVersion>latest</LangVersion>
+	</PropertyGroup>
+
+	<!-- The packages that also run on ASP.NET (System.Web) get the .NET Framework target -->
+	<!-- when EnableNetFramework is true: build with -p:EnableNetFramework=true or set it -->
+	<!-- as an environment variable.                                                     -->
+	<PropertyGroup Label="Target Frameworks">
+		<EnableNetFramework Condition="'$(EnableNetFramework)' == ''">false</EnableNetFramework>
+		<NetVersionsWithFramework>$(NetVersions)</NetVersionsWithFramework>
+		<NetVersionsWithFramework Condition="'$(EnableNetFramework)' == 'true'">$(NetVersions);$(NetFrameworkVersion)</NetVersionsWithFramework>
+		<NetStandardVersionWithFramework>$(NetStandardVersion)</NetStandardVersionWithFramework>
+		<NetStandardVersionWithFramework Condition="'$(EnableNetFramework)' == 'true'">$(NetStandardVersion);$(NetFrameworkVersion)</NetStandardVersionWithFramework>
 	</PropertyGroup>
 
 	<PropertyGroup Label="Package information">
@@ -62,6 +75,25 @@
 		<MicrosoftExtensionsCachingAbstractions>10.0.15</MicrosoftExtensionsCachingAbstractions>
 		<SystemFormatsAsn1>10.0.15</SystemFormatsAsn1>
 		<SystemTextJson>10.0.15</SystemTextJson>
+	</PropertyGroup>
+
+	<!-- GroupDocs.Viewer.Net462 puts binding redirects for System.Buffers, System.Memory,          -->
+	<!-- System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe and                         -->
+	<!-- System.Text.Encodings.Web (6.0.0.1) into web.config. System.Text.Json 6.0.x and the        -->
+	<!-- Microsoft.Extensions 6.0.x line stay within them; newer versions raise those assemblies    -->
+	<!-- past the redirects, which breaks apps that install the packages with packages.config.     -->
+	<PropertyGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'" Label="Package Versions (.NET Framework)">
+		<MicrosoftExtensionsDependencyInjection>6.0.2</MicrosoftExtensionsDependencyInjection>
+		<MicrosoftExtensionsDependencyInjectionAbstractions>6.0.0</MicrosoftExtensionsDependencyInjectionAbstractions>
+		<MicrosoftExtensionsConfiguration>6.0.2</MicrosoftExtensionsConfiguration>
+		<MicrosoftExtensionsConfigurationAbstractions>6.0.1</MicrosoftExtensionsConfigurationAbstractions>
+		<MicrosoftExtensionsConfigurationBinder>6.0.1</MicrosoftExtensionsConfigurationBinder>
+		<MicrosoftExtensionsCachingMemory>6.0.3</MicrosoftExtensionsCachingMemory>
+		<MicrosoftExtensionsCachingAbstractions>6.0.1</MicrosoftExtensionsCachingAbstractions>
+		<MicrosoftExtensionsOptions>6.0.1</MicrosoftExtensionsOptions>
+		<MicrosoftExtensionsLoggingAbstractions>6.0.4</MicrosoftExtensionsLoggingAbstractions>
+		<SystemTextJson>6.0.11</SystemTextJson>
+		<SystemValueTuple>4.5.0</SystemValueTuple>
 	</PropertyGroup>
 
 	<PropertyGroup Label="GroupDocs.Viewer UI Package Versions">
