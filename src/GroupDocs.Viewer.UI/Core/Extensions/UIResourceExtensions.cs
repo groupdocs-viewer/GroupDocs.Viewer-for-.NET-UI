@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using GroupDocs.Viewer.UI.Configuration;
 using GroupDocs.Viewer.UI.Core.Configuration;
-using Microsoft.AspNetCore.Http;
 
 namespace GroupDocs.Viewer.UI.Core.Extensions
 {
@@ -20,11 +19,11 @@ namespace GroupDocs.Viewer.UI.Core.Extensions
             return index;
         }
 
+        /// <param name="pathBase">The path the app is hosted at, escaped for a URL, e.g. "/app"; empty at the site root.</param>
         public static string GetIndexPageHtml(this UIResource index,
-            Options options, Config config, PathString pathBase, Dictionary<string, string> routeValues)
+            Options options, Config config, string pathBase, Dictionary<string, string> routeValues)
         {
-            var uiPath = options.UIPath
-                .AppendPathBase(pathBase)
+            var uiPath = $"{pathBase}{options.UIPath}"
                 .ReplacePatternsWithRouteValues(routeValues)
                 .WithTrailingSlash();
 
@@ -33,8 +32,7 @@ namespace GroupDocs.Viewer.UI.Core.Extensions
             html.Replace(Keys.GROUPDOCSVIEWERUI_MAIN_UI_PATH, uiPath);
             html.Replace(Keys.GROUPDOCSVIEWERUI_MAIN_UI_TITLE, options.UITitle);
 
-            var apiEndpoint = options.ApiEndpoint
-                .AppendPathBase(pathBase)
+            var apiEndpoint = $"{pathBase}{options.ApiEndpoint}"
                 .ReplacePatternsWithRouteValues(routeValues)
                 .TrimTrailingSlash();
 

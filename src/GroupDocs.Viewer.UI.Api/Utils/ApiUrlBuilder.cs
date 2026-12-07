@@ -1,41 +1,25 @@
-using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
 using System.Web;
 using System;
 
 namespace GroupDocs.Viewer.UI.Api.Utils
 {
-    public class ApiUrlBuilder : IApiUrlBuilder
+    /// <remarks>
+    /// The constructor and the base URL of the current request are in the part of the class for the web framework.
+    /// </remarks>
+    public partial class ApiUrlBuilder : IApiUrlBuilder
     {
-        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly Configuration.Options _options;
 
-        public ApiUrlBuilder(
-            IHttpContextAccessor httpContextAccessor, 
-            Configuration.IOptionsProvider optionsProvider)
-        {
-            _httpContextAccessor = httpContextAccessor;
-            _options = optionsProvider.GetOptions();
-        }
+        public string GetApiDomainOrDefault() =>
+            string.IsNullOrEmpty(_options.ApiDomain)
+                ? GetRequestBaseUrl()
+                : _options.ApiDomain;
 
-        public string GetApiDomainOrDefault()
-        {
-            var request = _httpContextAccessor.HttpContext.Request;
-
-            if (string.IsNullOrEmpty(_options.ApiDomain))
-            {
-                var baseUrl = $"{request.Scheme}://{request.Host}";
-
-                if (!string.IsNullOrEmpty(request.PathBase))
-                {
-                    baseUrl += request.PathBase.Value;
-                }
-
-                return baseUrl;
-            }
-
-            return _options.ApiDomain;
-        }
+        /// <summary>
+        /// Returns the scheme, host and path base of the current request, e.g. "https://example.com/app".
+        /// </summary>
+        private partial string GetRequestBaseUrl();
 
         public string BuildPageUrl(string file, int page, string extension) =>
             BuildUrl(

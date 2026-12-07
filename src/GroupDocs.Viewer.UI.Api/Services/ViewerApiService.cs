@@ -1,15 +1,10 @@
-﻿using GroupDocs.Viewer.UI.Api.Filters;
 using GroupDocs.Viewer.UI.Api.Models;
 using GroupDocs.Viewer.UI.Api.Utils;
 using GroupDocs.Viewer.UI.Core;
 using GroupDocs.Viewer.UI.Core.Configuration;
 using GroupDocs.Viewer.UI.Core.Entities;
 using GroupDocs.Viewer.UI.Core.Extensions;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,12 +12,17 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace GroupDocs.Viewer.UI.Api.Controllers
+namespace GroupDocs.Viewer.UI.Api.Services
 {
-    [HandleClientDisconnect]
-    [GroupDocsViewerApiRoute]
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public class ViewerController : ControllerBase
+    /// <summary>
+    /// The API methods, independent of the web framework. The ASP.NET Core controller and the
+    /// ASP.NET (System.Web) handler read the request, call a method and write the <see cref="ViewerApiResult"/>.
+    /// </summary>
+    /// <remarks>
+    /// Not registered in DI: each of them creates the service from the services it already gets,
+    /// so the controller's constructor, which <c>AddGroupDocsViewerCloudApi</c> provides for, doesn't change.
+    /// </remarks>
+    internal sealed class ViewerApiService
     {
         private readonly IViewer _viewer;
         private readonly IFileStorage _fileStorage;
@@ -30,34 +30,41 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
         private readonly ISearchTermResolver _searchTermResolver;
         private readonly IErrorMessageProvider _errorMessageProvider;
         private readonly IApiUrlBuilder _apiUrlBuilder;
-        private readonly ILogger<ViewerController> _logger;
+        private readonly IUrlFileDownloader _urlFileDownloader;
+        private readonly Func<string, ErrorContext> _createErrorContext;
+        private readonly ILogger _logger;
         private readonly Config _config;
 
-        public ViewerController(
+        /// <param name="createErrorContext">Creates the context for <see cref="IErrorMessageProvider"/>
+        /// from the API method name. Called only when a request fails.</param>
+        public ViewerApiService(
             IViewer viewer,
             IFileStorage fileStorage,
             IFileNameResolver fileNameResolver,
             ISearchTermResolver searchTermResolver,
             IErrorMessageProvider errorMessageProvider,
-            IOptions<Config> config,
+            Config config,
             IApiUrlBuilder apiUrlBuilder,
-            ILogger<ViewerController> logger)
+            IUrlFileDownloader urlFileDownloader,
+            Func<string, ErrorContext> createErrorContext,
+            ILogger logger)
         {
+            _viewer = viewer;
             _fileStorage = fileStorage;
             _fileNameResolver = fileNameResolver;
             _searchTermResolver = searchTermResolver;
             _errorMessageProvider = errorMessageProvider;
+            _config = config;
             _apiUrlBuilder = apiUrlBuilder;
-            _viewer = viewer;
+            _urlFileDownloader = urlFileDownloader;
+            _createErrorContext = createErrorContext;
             _logger = logger;
-            _config = config.Value;
         }
 
-        [HttpPost]
-        public async Task<IActionResult> ListDir([FromBody] ListDirRequest request)
+        public async Task<ViewerApiResult> ListDirAsync(ListDirRequest request, CancellationToken cancellationToken)
         {
             if (!_config.EnableFileBrowser)
-                return ErrorJsonResult("Browsing files is disabled.");
+                return ViewerApiResult.Error("Browsing files is disabled.");
 
             if (request == null)
                 return InvalidRequestBodyResult();
@@ -65,55 +72,53 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             try
             {
                 var files =
-                    await _fileStorage.ListDirsAndFilesAsync(request.Path, HttpContext.RequestAborted);
+                    await _fileStorage.ListDirsAndFilesAsync(request.Path, cancellationToken);
 
                 var result = files
                     .Select(entity => new FileSystemItem(entity.FilePath, entity.FilePath, entity.IsDirectory, entity.Size))
                     .ToList();
 
-                return Ok(result);
+                return ViewerApiResult.Ok(result);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to load file tree.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_LIST_DIR, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_LIST_DIR);
             }
         }
 
-        [HttpPost]
-        public async Task<IActionResult> UploadFile()
+        /// <param name="readInputAsync">Reads the form of the request. It's called inside the error handling,
+        /// so a request that can't be read gets the same response as any other failure.</param>
+        public async Task<ViewerApiResult> UploadFileAsync(
+            Func<CancellationToken, Task<UploadFileInput>> readInputAsync, CancellationToken cancellationToken)
         {
             if (!_config.EnableFileUpload)
-                return ErrorJsonResult("Uploading files is disabled.");
+                return ViewerApiResult.Error("Uploading files is disabled.");
 
             try
             {
-                var (fileName, bytes) = await ReadOrDownloadFile();
-                bool.TryParse(Request.Form["rewrite"], out var rewrite);
+                var input = await readInputAsync(cancellationToken);
 
-                var filePath = await _fileStorage.WriteFileAsync(fileName, bytes, rewrite, HttpContext.RequestAborted);
+                var (fileName, bytes) = string.IsNullOrEmpty(input.Url)
+                    ? await ReadUploadedFileAsync(input, cancellationToken)
+                    : await _urlFileDownloader.DownloadAsync(input.Url, input.MaxFileSize, cancellationToken);
+
+                var filePath = await _fileStorage.WriteFileAsync(fileName, bytes, input.Rewrite, cancellationToken);
 
                 var result = new UploadFileResponse(filePath);
 
-                return Ok(result);
+                return ViewerApiResult.Ok(result);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to upload document.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_UPLOAD_FILE, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_UPLOAD_FILE);
             }
         }
 
-        [HttpPost]
-        public async Task<IActionResult> ViewData([FromBody] ViewDataRequest request)
+        public async Task<ViewerApiResult> ViewDataAsync(ViewDataRequest request, CancellationToken cancellationToken)
         {
             if (request == null)
                 return InvalidRequestBodyResult();
@@ -125,11 +130,10 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             {
                 var file = new FileCredentials(request.File, request.FileType, request.Password);
 
-                var ct = HttpContext.RequestAborted;
-                var docInfo = await _viewer.GetDocumentInfoAsync(file, ct);
+                var docInfo = await _viewer.GetDocumentInfoAsync(file, cancellationToken);
                 var pagesToCreate = GetPagesToCreate(docInfo.TotalPagesCount, _config.PreloadPages);
 
-                var pages = await CreateViewDataPages(file, docInfo, pagesToCreate, ct);
+                var pages = await CreateViewDataPages(file, docInfo, pagesToCreate, cancellationToken);
 
                 var searchTerm = await _searchTermResolver.ResolveSearchTermAsync(request.File);
                 var fileName = await _fileNameResolver.ResolveFileNameAsync(request.File);
@@ -137,38 +141,28 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
                 {
                     File = request.File,
                     FileType = docInfo.FileType,
-                    FileName = string.IsNullOrEmpty(fileName) 
-                        ? Path.GetFileName(request.File) 
+                    FileName = string.IsNullOrEmpty(fileName)
+                        ? Path.GetFileName(request.File)
                         : fileName,
                     CanPrint = docInfo.PrintAllowed,
                     SearchTerm = searchTerm,
                     Pages = pages
                 };
 
-                return Ok(response);
+                return ViewerApiResult.Ok(response);
             }
             catch (Exception ex)
             {
                 if (IsPasswordError(ex))
-                {
-                    var message = string.IsNullOrEmpty(request.Password)
-                            ? "Password Required"
-                            : "Incorrect Password";
-
-                    return ForbiddenResult(message);
-                }
+                    return PasswordErrorResult(request.Password);
 
                 _logger.LogError(ex, "Failed to read document description.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_VIEW_DATA, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_VIEW_DATA);
             }
         }
 
-        [HttpPost]
-        public async Task<IActionResult> CreatePages([FromBody] CreatePagesRequest request)
+        public async Task<ViewerApiResult> CreatePagesAsync(CreatePagesRequest request, CancellationToken cancellationToken)
         {
             if (request == null)
                 return InvalidRequestBodyResult();
@@ -179,38 +173,27 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             try
             {
                 var file = new FileCredentials(request.File, request.FileType, request.Password);
-                var ct = HttpContext.RequestAborted;
-                var docInfo = await _viewer.GetDocumentInfoAsync(file, ct);
+                var docInfo = await _viewer.GetDocumentInfoAsync(file, cancellationToken);
 
-                var pages = await CreatePages(file, docInfo, request.Pages, ct);
+                var pages = await CreatePages(file, docInfo, request.Pages, cancellationToken);
 
-                return Ok(pages);
+                return ViewerApiResult.Ok(pages);
             }
             catch (Exception ex)
             {
                 if (IsPasswordError(ex))
-                {
-                    var message = string.IsNullOrEmpty(request.Password)
-                        ? "Password Required"
-                        : "Incorrect Password";
-
-                    return ForbiddenResult(message);
-                }
+                    return PasswordErrorResult(request.Password);
 
                 _logger.LogError(ex, "Failed to retrieve document pages.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_CREATE_PAGES, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_CREATE_PAGES);
             }
         }
 
-        [HttpPost]
-        public async Task<IActionResult> CreatePdf([FromBody] CreatePdfRequest request)
+        public async Task<ViewerApiResult> CreatePdfAsync(CreatePdfRequest request, CancellationToken cancellationToken)
         {
             if (!_config.EnableDownloadPdf && !_config.EnablePrint)
-                return ErrorJsonResult("Creating PDF files is disabled.");
+                return ViewerApiResult.Error("Creating PDF files is disabled.");
 
             if (request == null)
                 return InvalidRequestBodyResult();
@@ -222,38 +205,27 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             {
                 var fileCredentials = new FileCredentials(request.File, request.FileType, request.Password);
 
-                await _viewer.GetPdfAsync(fileCredentials, HttpContext.RequestAborted);
+                await _viewer.GetPdfAsync(fileCredentials, cancellationToken);
 
                 var response = new CreatePdfResponse
                 {
                     PdfUrl = _apiUrlBuilder.BuildPdfUrl(request.File)
                 };
 
-                return Ok(response);
+                return ViewerApiResult.Ok(response);
             }
             catch (Exception ex)
             {
                 if (IsPasswordError(ex))
-                {
-                    var message = string.IsNullOrEmpty(request.Password)
-                        ? "Password Required"
-                        : "Incorrect Password";
-
-                    return ForbiddenResult(message);
-                }
+                    return PasswordErrorResult(request.Password);
 
                 _logger.LogError(ex, "Failed to create PDF file.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_CREATE_PDF, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_CREATE_PDF);
             }
         }
 
-        [HttpGet]
-        [ServiceFilter(typeof(ResponseCacheFilter))]
-        public async Task<IActionResult> GetPage([FromQuery] GetPageRequest request)
+        public async Task<ViewerApiResult> GetPageAsync(GetPageRequest request, CancellationToken cancellationToken)
         {
             if (string.IsNullOrEmpty(request.File))
                 return FileRequiredResult();
@@ -261,24 +233,19 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             try
             {
                 var fileCredentials = new FileCredentials(request.File);
-                var page = await _viewer.GetPageAsync(fileCredentials, request.Page, HttpContext.RequestAborted);
+                var page = await _viewer.GetPageAsync(fileCredentials, request.Page, cancellationToken);
 
-                return File(page.PageData, page.ContentType);
+                return ViewerApiResult.File(page.PageData, page.ContentType);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to retrieve document page.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_GET_PAGE, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_GET_PAGE);
             }
         }
 
-        [HttpGet]
-        [ServiceFilter(typeof(ResponseCacheFilter))]
-        public async Task<IActionResult> GetThumb([FromQuery] GetThumbRequest request)
+        public async Task<ViewerApiResult> GetThumbAsync(GetThumbRequest request, CancellationToken cancellationToken)
         {
             if (string.IsNullOrEmpty(request.File))
                 return FileRequiredResult();
@@ -286,27 +253,22 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             try
             {
                 var file = new FileCredentials(request.File);
-                var thumb = await _viewer.GetThumbAsync(file, request.Page, HttpContext.RequestAborted);
+                var thumb = await _viewer.GetThumbAsync(file, request.Page, cancellationToken);
 
-                return File(thumb.ThumbData, thumb.ContentType);
+                return ViewerApiResult.File(thumb.ThumbData, thumb.ContentType);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to retrieve document thumb.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_GET_THUMB, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_GET_THUMB);
             }
         }
 
-        [HttpGet]
-        [ServiceFilter(typeof(ResponseCacheFilter))]
-        public async Task<IActionResult> GetPdf([FromQuery] GetPdfRequest request)
+        public async Task<ViewerApiResult> GetPdfAsync(GetPdfRequest request, CancellationToken cancellationToken)
         {
             if (!_config.EnableDownloadPdf && !_config.EnablePrint)
-                return ErrorJsonResult("Creating PDF files is disabled.");
+                return ViewerApiResult.Error("Creating PDF files is disabled.");
 
             if (string.IsNullOrEmpty(request.File))
                 return FileRequiredResult();
@@ -317,56 +279,48 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
 
                 var fileName = await _fileNameResolver.ResolveFileNameAsync(request.File);
                 var pdfFileName = Path.ChangeExtension(fileName, ".pdf");
-                var pdfFileBytes = await _viewer.GetPdfAsync(fileCredentials, HttpContext.RequestAborted);
+                var pdfFileBytes = await _viewer.GetPdfAsync(fileCredentials, cancellationToken);
 
-                return File(pdfFileBytes, "application/pdf", pdfFileName);
+                return ViewerApiResult.File(pdfFileBytes, "application/pdf", pdfFileName);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to retrieve PDF file.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_GET_PDF, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_GET_PDF);
             }
         }
 
-        [HttpGet]
-        [ServiceFilter(typeof(ResponseCacheFilter))]
-        public async Task<IActionResult> GetResource([FromQuery] GetResourceRequest request)
+        public async Task<ViewerApiResult> GetResourceAsync(GetResourceRequest request, CancellationToken cancellationToken)
         {
             if (_config.RenderingMode != RenderingMode.Html)
-                return ErrorJsonResult("Loading page resources is disabled in image mode.");
+                return ViewerApiResult.Error("Loading page resources is disabled in image mode.");
 
             if (string.IsNullOrEmpty(request.File))
                 return FileRequiredResult();
 
             // NOTE: resource names are plain file names, a path here is never a page resource
             if (string.IsNullOrEmpty(request.Resource) || request.Resource.IndexOfAny(new[] { '/', '\\' }) >= 0)
-                return NotFound("Resource was not found");
+                return ViewerApiResult.NotFound("Resource was not found");
 
             try
             {
                 var fileCredentials = new FileCredentials(request.File);
                 var bytes =
-                    await _viewer.GetPageResourceAsync(fileCredentials, request.Page, request.Resource, HttpContext.RequestAborted);
+                    await _viewer.GetPageResourceAsync(fileCredentials, request.Page, request.Resource, cancellationToken);
 
                 if (bytes.Length == 0)
-                    return NotFound($"Resource {request.Resource} was not found");
+                    return ViewerApiResult.NotFound($"Resource {request.Resource} was not found");
 
                 var contentType = request.Resource.ContentTypeFromFileName();
 
-                return File(bytes, contentType);
+                return ViewerApiResult.File(bytes, contentType);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to load document page resource.");
 
-                var ctx = new ErrorContext(ApiNames.API_METHOD_GET_RESOURCE, HttpContext);
-                var msg = _errorMessageProvider.GetErrorMessage(ex, ctx);
-
-                return ErrorJsonResult(msg);
+                return ErrorResult(ex, ApiNames.API_METHOD_GET_RESOURCE);
             }
         }
 
@@ -415,7 +369,7 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             return new PageData(page.Number, page.Width, page.Height, pageUrl, thumbUrl);
         }
 
-        private int[] GetPagesToCreate(int totalPageCount, int preloadPageCount)
+        private static int[] GetPagesToCreate(int totalPageCount, int preloadPageCount)
         {
             if (preloadPageCount == 0)
                 return Enumerable.Range(1, totalPageCount).ToArray();
@@ -426,53 +380,37 @@ namespace GroupDocs.Viewer.UI.Api.Controllers
             return Enumerable.Range(1, pageCount).ToArray();
         }
 
-        private Task<(string, byte[])> ReadOrDownloadFile()
+        private static async Task<(string, byte[])> ReadUploadedFileAsync(UploadFileInput input, CancellationToken cancellationToken)
         {
-            var url = Request.Form["url"].ToString();
-
-            return string.IsNullOrEmpty(url)
-                ? ReadFileFromRequest()
-                : DownloadFileAsync(url);
-        }
-
-        private async Task<(string, byte[])> ReadFileFromRequest()
-        {
-            var formFile = Request.Form.Files.First();
-            using var stream = new MemoryStream();
-
-            await formFile.CopyToAsync(stream);
+            var (fileName, bytes) = await input.ReadFileAsync(cancellationToken);
 
             // NOTE: the file name comes from the client and may contain a path
-            return (Path.GetFileName(formFile.FileName), stream.ToArray());
+            return (Path.GetFileName(fileName), bytes);
         }
 
-        private async Task<(string, byte[])> DownloadFileAsync(string url)
+        private ViewerApiResult ErrorResult(Exception exception, string apiMethod)
         {
-            // NOTE: a file uploaded by URL can't be larger than a file uploaded directly
-            var maxFileSize = HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize;
+            var context = _createErrorContext(apiMethod);
+            var message = _errorMessageProvider.GetErrorMessage(exception, context);
 
-            return await UrlFileDownloader.DownloadAsync(url, maxFileSize, HttpContext.RequestAborted);
+            return ViewerApiResult.Error(message);
         }
 
-        private IActionResult ErrorJsonResult(string message) =>
-            StatusCode(StatusCodes.Status500InternalServerError, message);
+        private static ViewerApiResult PasswordErrorResult(string password) =>
+            ViewerApiResult.Forbidden(string.IsNullOrEmpty(password)
+                ? "Password Required"
+                : "Incorrect Password");
 
-        private IActionResult ForbiddenResult(string message) =>
-        new ObjectResult(new { error = message })
-        {
-            StatusCode = StatusCodes.Status403Forbidden
-        };
+        // NOTE: request bodies are null when they are missing or are not valid JSON
+        private static ViewerApiResult InvalidRequestBodyResult() =>
+            ViewerApiResult.BadRequest("Request body is missing or is not valid JSON.");
 
-        // NOTE: [FromBody] arguments are null when the body is missing or is not valid JSON
-        private IActionResult InvalidRequestBodyResult() =>
-            BadRequest("Request body is missing or is not valid JSON.");
-
-        private IActionResult FileRequiredResult() =>
-            BadRequest("File is required.");
+        private static ViewerApiResult FileRequiredResult() =>
+            ViewerApiResult.BadRequest("File is required.");
 
         // NOTE: file system errors are skipped as their messages contain file paths, e.g. "password.docx"
         private static bool IsPasswordError(Exception ex) =>
             ex is not IOException and not UnauthorizedAccessException
-            && ex.Message.Contains("password", StringComparison.InvariantCultureIgnoreCase);
+            && ex.Message.IndexOf("password", StringComparison.InvariantCultureIgnoreCase) >= 0;
     }
 }

@@ -15,6 +15,11 @@ namespace GroupDocs.Viewer.UI.Api.Utils
     /// </summary>
     internal static class UrlFileDownloader
     {
+        /// <summary>
+        /// Downloads files with <see cref="DownloadAsync"/>.
+        /// </summary>
+        public static readonly IUrlFileDownloader Default = new PublicAddressFileDownloader();
+
         private static readonly HttpClient HttpClient = CreateHttpClient();
 
         /// <summary>
@@ -153,5 +158,12 @@ namespace GroupDocs.Viewer.UI.Api.Utils
 
         private static InvalidOperationException CreateFileTooLargeException() =>
             new InvalidOperationException("The file is larger than the maximum upload size.");
+
+        private sealed class PublicAddressFileDownloader : IUrlFileDownloader
+        {
+            public Task<(string FileName, byte[] Bytes)> DownloadAsync(
+                string url, long? maxFileSize, CancellationToken cancellationToken) =>
+                UrlFileDownloader.DownloadAsync(url, maxFileSize, cancellationToken);
+        }
     }
 }
