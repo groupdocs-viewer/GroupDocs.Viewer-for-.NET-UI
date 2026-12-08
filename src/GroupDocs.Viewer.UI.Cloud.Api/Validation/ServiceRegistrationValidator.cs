@@ -32,6 +32,13 @@ namespace GroupDocs.Viewer.UI.Cloud.Api.Validation
                     "No IFileStorage implementation is registered. " +
                     "Add a storage provider after AddGroupDocsViewerCloudApi(), e.g. .AddCloudStorage(...) or .AddLocalStorage(\"./Files\").");
             }
+            else if (fileStorage is IFileStorageSetupCheck check)
+            {
+                // NOTE: a warning, not an exception: the storage, e.g. a network share, may become available later
+                var problem = check.FindProblem();
+                if (problem != null)
+                    _logger.LogWarning("{Problem}", problem);
+            }
 
             return Task.CompletedTask;
         }

@@ -177,6 +177,8 @@ Uploading a file from a URL isn't supported on .NET Framework: the API answers t
 
 Keep the documents, the cache and the license in `App_Data` or outside the site. IIS doesn't serve `App_Data`, while it serves other folders of the site, documents included, to anyone who knows their URLs.
 
+The documents folder must exist: `MapGroupDocsViewerApi` throws when the folder passed to `AddLocalStorage` doesn't. The viewer creates the cache folder when it needs it.
+
 Set the license with `SetLicensePath`, or set the `GROUPDOCS_LIC_PATH` environment variable:
 
 ```csharp
@@ -231,6 +233,8 @@ The API answers the same requests with the same status codes, content types and 
 | "The viewer's API handles requests asynchronously, which needs the request handling of ASP.NET 4.5 or later" | Set `targetFramework` of `httpRuntime`, and remove `aspnet:UseTaskFriendlySynchronizationContext` from `appSettings` if it is false. |
 | "The viewer's UI runs in the integrated pipeline of IIS only" | Set the application pool to the integrated pipeline. |
 | "No IFileStorage implementation is registered" | Add a storage provider after `AddGroupDocsViewerSelfHostApi()`, for example `.AddLocalStorage(...)`. |
+| "The local storage folder … doesn't exist" | Create the folder, or pass the path of an existing one. Then restart the app, for example by saving `web.config`: until it restarts, ASP.NET answers every request with this error. |
+| `list-dir` answers 500 with "File or folder was not found." | The documents folder was removed, or became unreachable, after the app started. |
 | `FileLoadException` or `FileNotFoundException` for System.Memory, Microsoft.Extensions or another dependency | Add the [binding redirects](#binding-redirects). |
 | Uploads fail with 413, or with "Maximum request length exceeded" | Raise the [upload limits](#upload-limits). |
 | The first document after the app starts takes much longer than the next ones | The first request loads the rendering engine. |

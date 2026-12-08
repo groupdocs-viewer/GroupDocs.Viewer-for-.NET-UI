@@ -9,7 +9,7 @@ using GroupDocs.Viewer.UI.Core.Entities;
 
 namespace GroupDocs.Viewer.UI.Api.Local.Storage
 {
-    public class LocalFileStorage : IFileStorage
+    public class LocalFileStorage : IFileStorage, IFileStorageSetupCheck
     {
         // Windows paths are case-insensitive
         private static readonly StringComparison PathComparison =
@@ -21,6 +21,37 @@ namespace GroupDocs.Viewer.UI.Api.Local.Storage
         public LocalFileStorage(string storagePath)
         {
             _storagePath = storagePath;
+        }
+
+        // NOTE: the storage doesn't create its folder: a folder it created would be empty and would hide a mistyped
+        // path. The message may name the path: it goes to the app's developer, never to the client.
+        string IFileStorageSetupCheck.FindProblem()
+        {
+            if (string.IsNullOrWhiteSpace(_storagePath))
+                return "The local storage has no folder. Pass the path of the folder with the documents to AddLocalStorage.";
+
+            string fullPath;
+            try
+            {
+                // NOTE: as ResolvePath resolves it, a relative path against the current directory
+                fullPath = Path.GetFullPath(_storagePath);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return $"The local storage folder '{_storagePath}' isn't a valid path: {ex.Message} " +
+                       "Pass the path of the folder with the documents to AddLocalStorage.";
+            }
+
+            if (Directory.Exists(fullPath))
+                return null;
+
+            if (File.Exists(fullPath))
+                return $"The local storage folder '{fullPath}' is a file. " +
+                       "Pass the path of the folder with the documents to AddLocalStorage.";
+
+            // NOTE: Directory.Exists is also false when the app's account can't read the folder
+            return $"The local storage folder '{fullPath}' doesn't exist, or the app can't access it. " +
+                   "Create the folder, or pass the path of an existing one to AddLocalStorage.";
         }
 
         private IEnumerable<FileSystemEntry> ListFiles(string folderPath)

@@ -43,6 +43,7 @@ namespace System.Web.Routing
             EnsureValidApiOptions(options);
             SystemWebHost.EnsureSupported();
             EnsureFileStorageIsRegistered(services);
+            EnsureFileStorageIsSetUp(services);
 
             // NOTE: like MapGroupDocsViewerApi in ASP.NET Core apps, which gives the options to the URL builder
             services.GetService<IOptionsProvider>()?.SetOptions(options);
@@ -91,6 +92,22 @@ namespace System.Web.Routing
                 throw new InvalidOperationException(
                     "No IFileStorage implementation is registered. Add a storage provider after " +
                     "AddGroupDocsViewerSelfHostApi(), e.g. .AddLocalStorage(Server.MapPath(\"~/App_Data/Files\")).");
+        }
+
+        // NOTE: ASP.NET Core apps get a warning from a hosted service. Here an exception shows the problem to the
+        // developer even when the app doesn't log, and a missing folder fails the listing and uploads anyway.
+        private static void EnsureFileStorageIsSetUp(IServiceProvider services)
+        {
+            using (var scope = services.CreateScope())
+            {
+                if (scope.ServiceProvider.GetService<IFileStorage>() is not IFileStorageSetupCheck check)
+                    return;
+
+                var problem = check.FindProblem();
+                if (problem != null)
+                    // NOTE: ASP.NET answers every request with this error until the app restarts, the fix made or not
+                    throw new InvalidOperationException(problem + " Then restart the app.");
+            }
         }
     }
 }

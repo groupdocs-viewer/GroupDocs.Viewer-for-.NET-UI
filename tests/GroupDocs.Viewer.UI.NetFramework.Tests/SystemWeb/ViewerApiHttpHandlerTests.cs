@@ -294,6 +294,34 @@ namespace GroupDocs.Viewer.UI.Api.Tests.SystemWeb
         }
 
         [Fact]
+        public void MapGroupDocsViewerApi_WithMissingStorageFolder_ShouldThrowWithFolder()
+        {
+            var folder = Path.Combine(Path.GetTempPath(), $"viewer_missing_{Guid.NewGuid():N}");
+            var services = new ServiceCollection();
+            new GroupDocsViewerUIApiBuilder(services).AddLocalStorage(folder);
+
+            var exception = Assert.Throws<InvalidOperationException>(() =>
+                new RouteCollection().MapGroupDocsViewerApi(services.BuildServiceProvider()));
+
+            Assert.Contains($"'{folder}'", exception.Message);
+            Assert.EndsWith("Then restart the app.", exception.Message);
+        }
+
+        [Fact]
+        public void MapGroupDocsViewerApi_WithStorageReplaced_ShouldCheckOnlyStorageInUse()
+        {
+            var services = new ServiceCollection();
+            new GroupDocsViewerUIApiBuilder(services)
+                .AddLocalStorage(Path.Combine(Path.GetTempPath(), $"viewer_missing_{Guid.NewGuid():N}"))
+                .AddLocalStorage(Path.GetTempPath());
+
+            var exception = Record.Exception(() =>
+                new RouteCollection().MapGroupDocsViewerApi(services.BuildServiceProvider()));
+
+            Assert.Null(exception);
+        }
+
+        [Fact]
         public void MapGroupDocsViewerApi_ShouldPutRouteBeforeRoutesOfApp()
         {
             var routes = new RouteCollection();

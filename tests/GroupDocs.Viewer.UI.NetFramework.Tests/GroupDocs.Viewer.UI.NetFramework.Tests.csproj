@@ -57,6 +57,7 @@
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Golden\GoldenFakes.cs" Link="Linked\Golden\GoldenFakes.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\SelfHostApi\ViewOptionsExtensionsTests.cs" Link="Linked\SelfHostApi\ViewOptionsExtensionsTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Services\ViewerApiServiceTests.cs" Link="Linked\Services\ViewerApiServiceTests.cs" />
+    <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\LocalFileStorageSetupCheckTests.cs" Link="Linked\Storage\LocalFileStorageSetupCheckTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\LocalFileStorageTests.cs" Link="Linked\Storage\LocalFileStorageTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\Storage\StoragePathTests.cs" Link="Linked\Storage\StoragePathTests.cs" />
     <Compile Include="..\GroupDocs.Viewer.UI.Api.Tests\UI\EmbeddedAppTests.cs" Link="Linked\UI\EmbeddedAppTests.cs" />

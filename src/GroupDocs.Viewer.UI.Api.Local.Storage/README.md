@@ -54,6 +54,8 @@ The Local Storage implementation requires a single configuration option:
   - A relative path (e.g., `"./Files"`)
   - A path relative to the application's root directory
 
+The folder must exist: the storage doesn't create it. When it doesn't exist, ASP.NET Core apps log a warning when they start, and in ASP.NET (System.Web) apps `MapGroupDocsViewerApi` throws.
+
 ## Security Considerations
 
 File and folder paths received from the client are always resolved inside the storage directory:
