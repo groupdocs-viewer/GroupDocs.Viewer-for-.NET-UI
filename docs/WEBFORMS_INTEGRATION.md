@@ -177,7 +177,7 @@ Uploading a file from a URL isn't supported on .NET Framework: the API answers t
 
 Keep the documents, the cache and the license in `App_Data` or outside the site. IIS doesn't serve `App_Data`, while it serves other folders of the site, documents included, to anyone who knows their URLs.
 
-The documents folder must exist: `MapGroupDocsViewerApi` throws when the folder passed to `AddLocalStorage` doesn't. The viewer creates the cache folder when it needs it.
+The documents folder must exist: the viewer doesn't create it. When the folder passed to `AddLocalStorage` doesn't exist, `MapGroupDocsViewerApi` logs a warning with its path, and listing and uploading documents fail until the folder is created. The viewer creates the cache folder when it needs it.
 
 Set the license with `SetLicensePath`, or set the `GROUPDOCS_LIC_PATH` environment variable:
 
@@ -209,7 +209,7 @@ An `<authorization>` rule in `web.config` also covers the viewer's URLs. With fo
 
 ## Logging
 
-The viewer logs through the `ILoggerFactory` of its services when there is one, for example after `services.AddLogging(...)` of the Microsoft.Extensions.Logging package. Without one it logs nothing.
+The viewer logs through the `ILoggerFactory` of its services when there is one, for example after `services.AddLogging(...)` of the Microsoft.Extensions.Logging package. Without one it logs nothing, so you don't see its warnings about the setup either, such as a documents folder that doesn't exist.
 
 ## Differences from ASP.NET Core apps
 
@@ -218,7 +218,7 @@ The viewer logs through the `ILoggerFactory` of its services when there is one, 
 | Setup | `AddControllers().AddGroupDocsViewerSelfHostApi()`, `endpoints.Map...` | `new ServiceCollection().AddGroupDocsViewerSelfHostApi()`, `RouteTable.Routes.Map...` |
 | UI's files | Served by the endpoints | Need the handler in `web.config`, or a `UIPath` that ends in `.ashx` |
 | Uploading a file from a URL | Supported | Not supported |
-| Setup errors | Warnings in the log | An exception at `Map...` for setups that can't work: the classic pipeline, `httpRuntime` below 4.5, `UIPath` on disk, no storage registered |
+| Setup errors | Warnings in the log | An exception at `Map...` for setups that can't work: the classic pipeline, `httpRuntime` below 4.5, `UIPath` on disk, no storage registered. Warnings in the log for the others, such as a missing documents folder |
 | Cache headers of the UI's files | None | `Cache-Control: private` |
 
 The API answers the same requests with the same status codes, content types and JSON.
@@ -233,8 +233,8 @@ The API answers the same requests with the same status codes, content types and 
 | "The viewer's API handles requests asynchronously, which needs the request handling of ASP.NET 4.5 or later" | Set `targetFramework` of `httpRuntime`, and remove `aspnet:UseTaskFriendlySynchronizationContext` from `appSettings` if it is false. |
 | "The viewer's UI runs in the integrated pipeline of IIS only" | Set the application pool to the integrated pipeline. |
 | "No IFileStorage implementation is registered" | Add a storage provider after `AddGroupDocsViewerSelfHostApi()`, for example `.AddLocalStorage(...)`. |
-| "The local storage folder … doesn't exist" | Create the folder, or pass the path of an existing one. Then restart the app, for example by saving `web.config`: until it restarts, ASP.NET answers every request with this error. |
-| `list-dir` answers 500 with "File or folder was not found." | The documents folder was removed, or became unreachable, after the app started. |
+| A warning in the log: "The local storage folder … doesn't exist" | Create the folder, or pass the path of an existing one to `AddLocalStorage`. A folder created while the app runs works without a restart. |
+| `list-dir` answers 500 with "File or folder was not found." | The documents folder doesn't exist, or the app can't reach it. When the app starts, the viewer logs a warning that names the folder: see [Logging](#logging). |
 | `FileLoadException` or `FileNotFoundException` for System.Memory, Microsoft.Extensions or another dependency | Add the [binding redirects](#binding-redirects). |
 | Uploads fail with 413, or with "Maximum request length exceeded" | Raise the [upload limits](#upload-limits). |
 | The first document after the app starts takes much longer than the next ones | The first request loads the rendering engine. |

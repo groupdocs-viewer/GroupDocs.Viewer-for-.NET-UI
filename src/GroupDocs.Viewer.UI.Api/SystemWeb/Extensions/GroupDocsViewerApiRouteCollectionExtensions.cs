@@ -43,7 +43,6 @@ namespace System.Web.Routing
             EnsureValidApiOptions(options);
             SystemWebHost.EnsureSupported();
             EnsureFileStorageIsRegistered(services);
-            EnsureFileStorageIsSetUp(services);
 
             // NOTE: like MapGroupDocsViewerApi in ASP.NET Core apps, which gives the options to the URL builder
             services.GetService<IOptionsProvider>()?.SetOptions(options);
@@ -53,6 +52,8 @@ namespace System.Web.Routing
 
             foreach (var check in services.GetServices<IViewerApiStartupCheck>())
                 check.Run(logger);
+
+            WarnOfFileStorageProblem(services, logger);
 
             var endpoint = new ViewerApiEndpoint(services, logger);
             var route = new ViewerApiRoute(options.ApiPath, new ViewerApiRouteHandler(endpoint));
@@ -94,9 +95,9 @@ namespace System.Web.Routing
                     "AddGroupDocsViewerSelfHostApi(), e.g. .AddLocalStorage(Server.MapPath(\"~/App_Data/Files\")).");
         }
 
-        // NOTE: ASP.NET Core apps get a warning from a hosted service. Here an exception shows the problem to the
-        // developer even when the app doesn't log, and a missing folder fails the listing and uploads anyway.
-        private static void EnsureFileStorageIsSetUp(IServiceProvider services)
+        // NOTE: a warning, as in ASP.NET Core apps, not an exception: thrown from Application_Start, an exception takes
+        // the whole app down until it restarts, while the storage, e.g. a network share, may become available later
+        private static void WarnOfFileStorageProblem(IServiceProvider services, ILogger logger)
         {
             using (var scope = services.CreateScope())
             {
@@ -105,8 +106,7 @@ namespace System.Web.Routing
 
                 var problem = check.FindProblem();
                 if (problem != null)
-                    // NOTE: ASP.NET answers every request with this error until the app restarts, the fix made or not
-                    throw new InvalidOperationException(problem + " Then restart the app.");
+                    logger.LogWarning("{Problem}", problem);
             }
         }
     }

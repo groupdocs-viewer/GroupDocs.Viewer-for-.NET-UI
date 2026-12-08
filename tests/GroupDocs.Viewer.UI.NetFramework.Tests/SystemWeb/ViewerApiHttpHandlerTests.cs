@@ -294,31 +294,32 @@ namespace GroupDocs.Viewer.UI.Api.Tests.SystemWeb
         }
 
         [Fact]
-        public void MapGroupDocsViewerApi_WithMissingStorageFolder_ShouldThrowWithFolder()
+        public void MapGroupDocsViewerApi_WithMissingStorageFolder_ShouldLogWarningWithFolder()
         {
             var folder = Path.Combine(Path.GetTempPath(), $"viewer_missing_{Guid.NewGuid():N}");
-            var services = new ServiceCollection();
+            var loggerFactory = new ListLoggerFactory();
+            var services = new ServiceCollection().AddSingleton<ILoggerFactory>(loggerFactory);
             new GroupDocsViewerUIApiBuilder(services).AddLocalStorage(folder);
 
-            var exception = Assert.Throws<InvalidOperationException>(() =>
-                new RouteCollection().MapGroupDocsViewerApi(services.BuildServiceProvider()));
+            new RouteCollection().MapGroupDocsViewerApi(services.BuildServiceProvider());
 
-            Assert.Contains($"'{folder}'", exception.Message);
-            Assert.EndsWith("Then restart the app.", exception.Message);
+            var entry = Assert.Single(loggerFactory.Entries);
+            Assert.Equal(LogLevel.Warning, entry.Level);
+            Assert.Contains($"'{folder}'", entry.Message);
         }
 
         [Fact]
         public void MapGroupDocsViewerApi_WithStorageReplaced_ShouldCheckOnlyStorageInUse()
         {
-            var services = new ServiceCollection();
+            var loggerFactory = new ListLoggerFactory();
+            var services = new ServiceCollection().AddSingleton<ILoggerFactory>(loggerFactory);
             new GroupDocsViewerUIApiBuilder(services)
                 .AddLocalStorage(Path.Combine(Path.GetTempPath(), $"viewer_missing_{Guid.NewGuid():N}"))
                 .AddLocalStorage(Path.GetTempPath());
 
-            var exception = Record.Exception(() =>
-                new RouteCollection().MapGroupDocsViewerApi(services.BuildServiceProvider()));
+            new RouteCollection().MapGroupDocsViewerApi(services.BuildServiceProvider());
 
-            Assert.Null(exception);
+            Assert.Empty(loggerFactory.Entries);
         }
 
         [Fact]
