@@ -146,6 +146,12 @@ The packages depend on the Microsoft.Extensions 6.0 libraries and on the depende
 - In `packages.config` projects the GroupDocs.Viewer packages add the first five, and one for System.Security.Cryptography.Pkcs. Visual Studio's NuGet adds the others when it installs the packages, unless the `bindingRedirects` section of `NuGet.Config` sets `skip` to `true`. Check that `web.config` has all ten.
 - In `PackageReference` projects NuGet doesn't change `web.config`: add the ten yourself. Packages that the app uses besides the viewer may need newer versions, so keep the highest `newVersion` when the app already redirects an assembly.
 
+The Microsoft.Extensions 6.0 libraries are the oldest versions the packages accept. Microsoft no longer supports that line, and an app can move to a newer one: version 10.0 works with the viewer.
+
+- Update the Microsoft.Extensions packages that the viewer references, which brings their dependencies along: DependencyInjection, Options, Logging.Abstractions, Configuration.Binder and Caching.Memory.
+- Update the redirects to the new versions. A few more assemblies need one, such as Microsoft.Bcl.AsyncInterfaces and System.Threading.Tasks.Extensions. Visual Studio's NuGet does this in `packages.config` projects. In `PackageReference` projects set each `newVersion` to the version of the assembly in `bin`, which PowerShell shows with `[Reflection.AssemblyName]::GetAssemblyName("$PWD\bin\Microsoft.Extensions.Options.dll").Version`.
+- Keep System.Text.Json at 6.0.11. A newer version needs a newer System.Text.Encodings.Web, and each install or update of GroupDocs.Viewer in a `packages.config` project sets that redirect back to 6.0.0.1.
+
 ### Upload limits
 
 The viewer's upload button sends the file in one request. ASP.NET accepts 4 MB by default and IIS 28.6 MB. To allow 50 MB:

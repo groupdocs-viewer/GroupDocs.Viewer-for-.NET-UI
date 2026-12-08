@@ -80,10 +80,12 @@
 	</PropertyGroup>
 
 	<!-- GroupDocs.Viewer.Net462 puts binding redirects for System.Buffers, System.Memory,          -->
-	<!-- System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe and                         -->
-	<!-- System.Text.Encodings.Web (6.0.0.1) into web.config. System.Text.Json 6.0.x and the        -->
-	<!-- Microsoft.Extensions 6.0.x line stay within them; newer versions raise those assemblies    -->
-	<!-- past the redirects, which breaks apps that install the packages with packages.config.     -->
+	<!-- System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe and                        -->
+	<!-- System.Text.Encodings.Web (6.0.0.1) into web.config. System.Text.Json 6.0.x stays within   -->
+	<!-- them; a newer one raises System.Text.Encodings.Web past its redirect, which breaks apps    -->
+	<!-- that install the packages with packages.config. The Microsoft.Extensions versions are the  -->
+	<!-- lowest that apps can use; a newer line works too, such as 10.0 (see                        -->
+	<!-- docs/WEBFORMS_INTEGRATION.md).                                                             -->
 	<PropertyGroup Condition="'$(TargetFramework)' == '$(NetFrameworkVersion)'" Label="Package Versions (.NET Framework)">
 		<MicrosoftExtensionsDependencyInjection>6.0.2</MicrosoftExtensionsDependencyInjection>
 		<MicrosoftExtensionsDependencyInjectionAbstractions>6.0.0</MicrosoftExtensionsDependencyInjectionAbstractions>
