@@ -225,14 +225,26 @@ The API answers the same requests with the same status codes, content types and 
 
 ## Troubleshooting
 
+### Errors when the app starts
+
+For setups that can't work, `MapGroupDocsViewerUI` and `MapGroupDocsViewerApi` throw when the app starts. ASP.NET then answers the app's requests with the error, not just the viewer's, until the app restarts. Most fixes restart it: a change to `web.config`, a rebuild, or a change to the application pool. After another fix, such as renaming a folder, save `web.config`.
+
+| Error | Fix |
+|---|---|
+| "No IFileStorage implementation is registered" | Add a storage provider after `AddGroupDocsViewerSelfHostApi()`, for example `.AddLocalStorage(...)`. |
+| "The viewer's UI runs in the integrated pipeline of IIS only", or "The viewer's API runs …" | Set the application pool to the integrated pipeline. |
+| "The viewer's API handles requests asynchronously, which needs the request handling of ASP.NET 4.5 or later" | Set `targetFramework` of `httpRuntime`, and remove `aspnet:UseTaskFriendlySynchronizationContext` from `appSettings` if it is false. |
+| "The app has a folder or file at /viewer, the UIPath of the viewer's UI" | Rename the folder or file, or set `UIPath` to another path. |
+| "The viewer's UI can't be mapped at the root of the app" | Set `UIPath` to a path such as `/viewer`. |
+| "The value for customized path can't be null and need to start with / character", for `UIPath` or `ApiPath` | Set a path that starts with `/`, such as `/viewer` or `/viewer-api`. |
+| "The value can't be null or empty", for `ApiEndpoint` | Set `ApiEndpoint` to the path of the viewer's API, such as `/viewer-api`. |
+
+### Other problems
+
 | Problem | Cause and fix |
 |---|---|
 | The viewer page shows a handler to add to `web.config` | IIS served the UI's files as static files. Add the [handler](#the-handler-for-the-uis-files), with the `path` of your `UIPath`. |
 | HTTP 500.19, "Cannot add duplicate collection entry" with `GroupDocsViewerUI` | The parent app has the handler too. Put `<remove name="GroupDocsViewerUI" />` before the `<add>`. |
-| "The app has a folder or file at /viewer, the UIPath of the viewer's UI" | Rename the folder or file, or set `UIPath` to another path. |
-| "The viewer's API handles requests asynchronously, which needs the request handling of ASP.NET 4.5 or later" | Set `targetFramework` of `httpRuntime`, and remove `aspnet:UseTaskFriendlySynchronizationContext` from `appSettings` if it is false. |
-| "The viewer's UI runs in the integrated pipeline of IIS only" | Set the application pool to the integrated pipeline. |
-| "No IFileStorage implementation is registered" | Add a storage provider after `AddGroupDocsViewerSelfHostApi()`, for example `.AddLocalStorage(...)`. |
 | A warning in the log: "The local storage folder … doesn't exist" | Create the folder, or pass the path of an existing one to `AddLocalStorage`. A folder created while the app runs works without a restart. |
 | `list-dir` answers 500 with "File or folder was not found." | The documents folder doesn't exist, or the app can't reach it. When the app starts, the viewer logs a warning that names the folder: see [Logging](#logging). |
 | `FileLoadException` or `FileNotFoundException` for System.Memory, Microsoft.Extensions or another dependency | Add the [binding redirects](#binding-redirects). |
