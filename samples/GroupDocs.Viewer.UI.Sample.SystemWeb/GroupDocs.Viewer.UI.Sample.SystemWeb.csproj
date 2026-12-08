@@ -12,7 +12,11 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <IsPackable>false</IsPackable>
-    <!-- ASP.NET loads the app's assemblies from bin\, the dependencies included -->
+  </PropertyGroup>
+
+  <!-- ASP.NET loads the app's assemblies from bin\, the dependencies included. The empty library
+       goes to the default bin\<configuration>\netstandard2.0\ instead, where ASP.NET doesn't load it. -->
+  <PropertyGroup Condition="'$(EnableNetFramework)' == 'true'">
     <OutputPath>bin\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
