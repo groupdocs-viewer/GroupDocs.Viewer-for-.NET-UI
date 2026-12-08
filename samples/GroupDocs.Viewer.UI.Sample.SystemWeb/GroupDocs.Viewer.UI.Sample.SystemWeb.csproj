@@ -5,7 +5,8 @@
     On Windows, `dotnet run` builds the app and starts it in IIS Express at http://localhost:5000.
 
     The referenced projects have their net462 target when EnableNetFramework is true, the default on
-    Windows. The project isn't in GroupDocs.Viewer.UI.sln, which is also built on Linux.
+    Windows. Elsewhere, as on Linux, this project builds an empty library, so that GroupDocs.Viewer.UI.sln
+    builds there too.
   -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -23,11 +24,8 @@
     <RunArguments>/path:"$(MSBuildProjectDirectory)" /port:5000</RunArguments>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(EnableNetFramework)' == 'true'">
     <Reference Include="System.Web" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI\GroupDocs.Viewer.UI.csproj" />
     <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Cache\GroupDocs.Viewer.UI.Api.Local.Cache.csproj" />
     <ProjectReference Include="..\..\src\GroupDocs.Viewer.UI.Api.Local.Storage\GroupDocs.Viewer.UI.Api.Local.Storage.csproj" />
@@ -39,8 +37,17 @@
     <None Remove="App_Data\**" />
   </ItemGroup>
 
-  <Target Name="RequireEnableNetFramework" BeforeTargets="CollectPackageReferences;Build" Condition="'$(EnableNetFramework)' != 'true'">
-    <Error Text="This app runs on .NET Framework and builds on Windows, where EnableNetFramework is true by default. Without it the projects it references have no net462 target." />
+  <!-- Without EnableNetFramework the referenced projects have no net462 target: an empty library -->
+  <PropertyGroup Condition="'$(EnableNetFramework)' != 'true'">
+    <TargetFramework>netstandard2.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(EnableNetFramework)' != 'true'">
+    <Compile Remove="**" />
+  </ItemGroup>
+
+  <Target Name="ReportEmptyWithoutNetFramework" AfterTargets="Build" Condition="'$(EnableNetFramework)' != 'true'">
+    <Message Importance="high" Text="$(MSBuildProjectName): built empty. The app runs on .NET Framework and builds where EnableNetFramework is true, the default on Windows." />
   </Target>
 
 </Project>

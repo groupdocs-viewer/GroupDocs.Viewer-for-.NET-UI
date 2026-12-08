@@ -88,6 +88,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroupDocs.Viewer.UI.Sample.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroupDocs.Viewer.UI.Sample.Performance", "samples\GroupDocs.Viewer.UI.Sample.Performance\GroupDocs.Viewer.UI.Sample.Performance.csproj", "{4E4CC1B2-DD84-4A18-8553-D9F6B4FE2434}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GroupDocs.Viewer.UI.Sample.SystemWeb", "samples\GroupDocs.Viewer.UI.Sample.SystemWeb\GroupDocs.Viewer.UI.Sample.SystemWeb.csproj", "{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -434,6 +436,18 @@ Global
 		{4E4CC1B2-DD84-4A18-8553-D9F6B4FE2434}.Release|x64.Build.0 = Release|Any CPU
 		{4E4CC1B2-DD84-4A18-8553-D9F6B4FE2434}.Release|x86.ActiveCfg = Release|Any CPU
 		{4E4CC1B2-DD84-4A18-8553-D9F6B4FE2434}.Release|x86.Build.0 = Release|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Debug|x64.Build.0 = Debug|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Debug|x86.Build.0 = Debug|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Release|x64.ActiveCfg = Release|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Release|x64.Build.0 = Release|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Release|x86.ActiveCfg = Release|Any CPU
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -469,6 +483,7 @@ Global
 		{11BCA694-0C0D-4DC6-9B9A-475712D9833C} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{9EFDCC72-39A3-4666-8576-F3A8907D4F45} = {98234968-D728-4D2D-B985-88A63DF6541A}
 		{4E4CC1B2-DD84-4A18-8553-D9F6B4FE2434} = {98234968-D728-4D2D-B985-88A63DF6541A}
+		{6D906DC5-29E5-41FE-B961-FFA7A7B7CB63} = {98234968-D728-4D2D-B985-88A63DF6541A}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {D7F2C427-C9AB-4B55-B1F9-C41195D7CD6C}

@@ -36,7 +36,7 @@ The solution is layered into three tiers connected via dependency injection:
 - `AspNetCore/` (net6.0+): `ViewerController`, filters, `endpoints.MapGroupDocsViewerUI/Api`, the `IMvcBuilder` registration
 - `SystemWeb/` (net462): `HttpTaskAsyncHandler`s, `RouteTable.Routes.MapGroupDocsViewerUI/Api` (namespace `System.Web.Routing`) with `RequireAuthorization`, the `IServiceCollection` registration
 
-Both hosts must answer the same requests alike: the golden cases in `tests/GroupDocs.Viewer.UI.Api.Tests/Golden/` run against both. `samples/GroupDocs.Viewer.UI.Sample.SystemWeb` is a .NET Framework 4.8 app that `dotnet run` starts in IIS Express on Windows. It and the net48 test project aren't in the solution, which is also built on Linux.
+Both hosts must answer the same requests alike: the golden cases in `tests/GroupDocs.Viewer.UI.Api.Tests/Golden/` run against both. `samples/GroupDocs.Viewer.UI.Sample.SystemWeb` is a .NET Framework 4.8 app that `dotnet run` starts in IIS Express on Windows. It's in the solution, and where `EnableNetFramework` is false it builds as an empty library, so the solution builds on Linux too. The net48 test project isn't in the solution.
 
 ### API Implementations (pick one)
 
