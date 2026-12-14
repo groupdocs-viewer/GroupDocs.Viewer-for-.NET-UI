@@ -36,7 +36,7 @@
 		<AwsSdkS3>4.0.104.12</AwsSdkS3>
 
 		<!-- Stays at 10.x: SourceLink 11 depends on System.IO.Hashing 11, which warns on net8.0 builds. -->
-		<MicrosoftSourceLinkGithub>10.0.404</MicrosoftSourceLinkGithub>
+		<MicrosoftSourceLinkGithub>10.0.405</MicrosoftSourceLinkGithub>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(TargetFramework)' == 'net6.0'" Label="Package Versions (.NET 6)">
